@@ -71,7 +71,6 @@ flowchart LR
 ```text
 NotePersona/
 ├── client/                         # React + Vite frontend (Vercel)
-│   ├── public/
 │   ├── src/
 │   │   ├── components/             # NoteForm, NotePreview, NotesDashboard, QuickReviseView, StyleProfileView
 │   │   ├── constants/              # Subject options, styles, time windows, card labels
