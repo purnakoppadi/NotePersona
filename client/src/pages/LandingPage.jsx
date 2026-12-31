@@ -3,14 +3,12 @@ import {
   AlertTriangle,
   ArrowRight,
   Brain,
-  Calculator,
-  Check,
   Clock,
   Code2,
   Compass,
-  Cpu,
   FileWarning,
   Gauge,
+  GitBranch,
   Lightbulb,
   Mic,
   Sparkles,
@@ -53,7 +51,7 @@ const STEPS = [
     step: '02',
     title: 'Generated Your Way',
     description:
-      'Separate smart formats for DSA, Aptitude, and Core CS, adapted to your personal style or cloned from your own past notes.',
+      'Structured DSA notes with intuition, approach, code, and complexity, adapted to your personal style or cloned from your own past notes.',
     icon: Wand2,
   },
   {
@@ -65,39 +63,26 @@ const STEPS = [
   },
 ];
 
-const SUBJECT_CARDS = [
+const FEATURES = [
   {
-    name: 'DSA',
-    tagline: 'Coding interviews & patterns',
+    title: 'Patterns & Intuition',
+    description: 'The algorithmic pattern behind each problem and the core idea in a few lines.',
+    icon: Lightbulb,
+  },
+  {
+    title: 'Clean Code',
+    description: 'Properly indented solutions in Java, C++, or Python.',
     icon: Code2,
-    highlights: [
-      'Algorithmic patterns & core intuition',
-      'Clean indented code in Java, C++, or Python',
-      'Edge cases, off-by-one traps & Big-O complexity',
-      'Mermaid dry-run flowcharts for Visual style',
-    ],
   },
   {
-    name: 'Aptitude',
-    tagline: 'Speed math & timed tests',
-    icon: Calculator,
-    highlights: [
-      'Pure math formulas & speed shortcuts',
-      'Ratio, percentage & unit-conversion exam traps',
-      'Step-by-step arithmetic solved examples',
-      'Zero stray programming code',
-    ],
+    title: 'Traps & Complexity',
+    description: 'Edge cases, off-by-one traps, and Big-O time and space bounds.',
+    icon: Gauge,
   },
   {
-    name: 'Core CS',
-    tagline: 'OS, DBMS, CN & OOPs',
-    icon: Cpu,
-    highlights: [
-      'Crisp definitions & internal mechanics',
-      'Key differences & protocol/scheduler comparisons',
-      'Real-world analogies & DBMS SQL examples',
-      'High-frequency interview gotchas',
-    ],
+    title: 'Dry-Run Flowcharts',
+    description: 'Mermaid flowcharts of the algorithm when you pick the Visual style.',
+    icon: GitBranch,
   },
 ];
 
@@ -134,10 +119,10 @@ export default function LandingPage() {
               How It Works
             </a>
             <a
-              href="#subjects"
+              href="#features"
               className="transition hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
             >
-              Subjects
+              What You Get
             </a>
           </nav>
 
@@ -166,7 +151,7 @@ export default function LandingPage() {
           <div className="mx-auto max-w-3xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3.5 py-1 text-xs font-medium text-[#475569] shadow-2xs dark:border-[#1E293B] dark:bg-[#111827] dark:text-[#94A3B8]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#0F766E] dark:bg-[#14B8A6]" />
-              Built for placement prep
+              Built for DSA interview prep
             </span>
 
             <h1 className="mt-6 text-4xl font-bold tracking-tight text-[#0F172A] sm:text-5xl lg:text-[3.25rem] lg:leading-[1.1] dark:text-[#F1F5F9]">
@@ -174,7 +159,7 @@ export default function LandingPage() {
             </h1>
 
             <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#475569] sm:text-lg dark:text-[#94A3B8]">
-              Solving DSA, Aptitude, and Core CS is hard enough. NotePersona turns your messy code, voice rambles, and screenshots into structured revision cards—tailored to the exact way your brain learns.
+              Solving DSA problems is hard enough. NotePersona turns your messy code, voice rambles, and screenshots into structured revision cards—tailored to the exact way your brain learns.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -297,7 +282,7 @@ keep forgetting if vs while & why map index jump needs max(l, seen+1)`}
                 The Problem
               </p>
               <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-                Why most placement prep never sticks
+                Why most DSA prep never sticks
               </h2>
             </div>
 
@@ -366,49 +351,36 @@ keep forgetting if vs while & why map index jump needs max(l, seen+1)`}
           </div>
         </section>
 
-        {/* Subject Separation Showcase */}
+        {/* What You Get */}
         <section
-          id="subjects"
+          id="features"
           className="border-t border-[#E2E8F0] bg-white py-16 lg:py-20 dark:border-[#1E293B] dark:bg-[#111827]/60"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="max-w-2xl">
               <p className="text-xs font-semibold tracking-wider text-[#0F766E] uppercase dark:text-[#14B8A6]">
-                Subjects
+                What You Get
               </p>
               <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-                Built natively for every placement round
+                Built for DSA and coding interviews
               </h2>
             </div>
 
-            <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-              {SUBJECT_CARDS.map((subj) => {
-                const Icon = subj.icon;
+            <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {FEATURES.map((item) => {
+                const Icon = item.icon;
                 return (
                   <div
-                    key={subj.name}
+                    key={item.title}
                     className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-6 dark:border-[#1E293B] dark:bg-[#0B1120]"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-[#0F766E] dark:bg-teal-950/60 dark:text-[#14B8A6]">
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <h3 className="text-lg font-bold">{subj.name}</h3>
-                        <p className="text-xs text-[#475569] dark:text-[#94A3B8]">
-                          {subj.tagline}
-                        </p>
-                      </div>
+                    <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-[#0F766E] dark:bg-teal-950/60 dark:text-[#14B8A6]">
+                      <Icon className="h-5 w-5" />
                     </div>
-
-                    <ul className="mt-5 space-y-2.5 border-t border-[#E2E8F0] pt-4 text-xs text-[#475569] dark:border-[#1E293B] dark:text-[#94A3B8]">
-                      {subj.highlights.map((point) => (
-                        <li key={point} className="flex items-start gap-2">
-                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0F766E] dark:text-[#14B8A6]" />
-                          <span>{point}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    <h3 className="text-base font-bold">{item.title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-[#475569] dark:text-[#94A3B8]">
+                      {item.description}
+                    </p>
                   </div>
                 );
               })}
@@ -447,7 +419,7 @@ keep forgetting if vs while & why map index jump needs max(l, seen+1)`}
             </div>
             <span className="text-sm font-bold">NotePersona</span>
             <span className="text-xs text-[#475569] dark:text-[#94A3B8]">
-              · Personalized placement revision cards
+              · Personalized DSA revision cards
             </span>
           </div>
 

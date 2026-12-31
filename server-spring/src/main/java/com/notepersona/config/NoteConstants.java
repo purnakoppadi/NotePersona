@@ -5,11 +5,59 @@ import com.notepersona.exception.BadRequestException;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Fixed values for notes: the subject, the styles, the languages and the categories.
+ * It also checks that a value sent by the user or by Gemini is allowed.
+ */
 public final class NoteConstants {
 
-    public static final List<String> SUBJECTS = List.of("DSA", "Aptitude", "Core CS");
+    /** The app is DSA only. The subject column is NOT NULL, so every row is saved with this value. */
+    public static final String SUBJECT = "DSA";
     public static final List<String> STYLES = List.of("cheat_sheet", "visual", "beginner", "exam_trap");
     public static final List<String> CODING_LANGUAGES = List.of("Java", "C++", "Python");
+
+    /** The category for notes that do not fit in any other category. */
+    public static final String OTHERS = "Others";
+    public static final List<String> CATEGORIES = List.of(
+            "Array", "String", "Hashing", "Two Pointers", "Sliding Window", "Binary Search", "Sorting",
+            "Stack", "Queue", "Linked List", "Tree", "Heap", "Graph", "Recursion & Backtracking",
+            "Greedy", "Dynamic Programming", "Trie", "Bit Manipulation", "Math", OTHERS
+    );
+
+    /**
+     * Rows of {word, category}. They help to find the category of old notes.
+     * The first match wins, so "binary search tree" must come before "binary search".
+     */
+    public static final String[][] CATEGORY_WORDS = {
+            {"sliding window", "Sliding Window"},
+            {"two pointer", "Two Pointers"},
+            {"binary search tree", "Tree"},
+            {"binary search", "Binary Search"},
+            {"dynamic programming", "Dynamic Programming"},
+            {"dp", "Dynamic Programming"},
+            {"backtrack", "Recursion & Backtracking"},
+            {"greedy", "Greedy"},
+            {"priority queue", "Heap"},
+            {"heap", "Heap"},
+            {"trie", "Trie"},
+            {"linked list", "Linked List"},
+            {"stack", "Stack"},
+            {"queue", "Queue"},
+            {"deque", "Queue"},
+            {"tree", "Tree"},
+            {"graph", "Graph"},
+            {"topological", "Graph"},
+            {"union find", "Graph"},
+            {"bfs", "Graph"},
+            {"dfs", "Graph"},
+            {"recurs", "Recursion & Backtracking"},
+            {"bit", "Bit Manipulation"},
+            {"hash", "Hashing"},
+            {"sort", "Sorting"},
+            {"string", "String"},
+            {"array", "Array"},
+            {"math", "Math"}
+    };
 
     public static final Map<String, String> STYLE_DESCRIPTIONS = Map.of(
             "cheat_sheet", "Ultra-short, bullet points only, zero fluff, interview-revision ready.",
@@ -19,13 +67,6 @@ public final class NoteConstants {
     );
 
     private NoteConstants() {
-    }
-
-    public static String validateSubject(String subject) {
-        if (subject == null || !SUBJECTS.contains(subject)) {
-            throw new BadRequestException("subject must be one of: " + String.join(", ", SUBJECTS) + ".");
-        }
-        return subject;
     }
 
     public static String validateStyleOrDefault(String style, String fallback) {
@@ -44,5 +85,21 @@ public final class NoteConstants {
             );
         }
         return candidate;
+    }
+
+    /** Used for the category that Gemini wrote: an unknown category becomes "Others". */
+    public static String categoryOrOthers(String category) {
+        if (category == null || !CATEGORIES.contains(category)) {
+            return OTHERS;
+        }
+        return category;
+    }
+
+    /** Used for the category that the user chose: an unknown category is an error. */
+    public static String validateCategory(String category) {
+        if (category == null || !CATEGORIES.contains(category)) {
+            throw new BadRequestException("category must be one of: " + String.join(", ", CATEGORIES) + ".");
+        }
+        return category;
     }
 }

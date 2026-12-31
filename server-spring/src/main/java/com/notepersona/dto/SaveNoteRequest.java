@@ -7,10 +7,8 @@ import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
+/** Request to save a generated note. */
 public record SaveNoteRequest(
-    @NotBlank(message = "subject is required.")
-    String subject,
-
     String style,
 
     @JsonProperty("coding_language")

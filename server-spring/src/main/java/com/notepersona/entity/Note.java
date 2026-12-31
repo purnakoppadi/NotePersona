@@ -1,7 +1,11 @@
 package com.notepersona.entity;
 
+import com.notepersona.config.NoteConstants;
+import com.notepersona.enums.Platform;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -15,6 +19,10 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * One row of the notes table.
+ * The subject is always "DSA" for new notes. Old notes can have another subject.
+ */
 @Entity
 @Table(
     name = "notes",
@@ -34,7 +42,11 @@ public class Note {
     private User user;
 
     @Column(nullable = false, length = 20)
-    private String subject;
+    private String subject = NoteConstants.SUBJECT;
+
+    /** Null for old notes that were saved before categories existed. */
+    @Column(length = 40)
+    private String category;
 
     @Column(nullable = false, length = 20)
     private String style = "cheat_sheet";
@@ -59,6 +71,20 @@ public class Note {
 
     @Column(name = "last_revised_at")
     private Instant lastRevisedAt;
+
+    // The next four fields are only used by notes that were created from a solved problem
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private Platform platform;
+
+    @Column(name = "problem_url", length = 500)
+    private String problemUrl;
+
+    @Column(length = 40)
+    private String difficulty;
+
+    @Column(name = "solved_at")
+    private Instant solvedAt;
 
     @PrePersist
     protected void onCreate() {
@@ -95,6 +121,14 @@ public class Note {
 
     public void setSubject(String subject) {
         this.subject = subject;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
     }
 
     public String getStyle() {
@@ -159,5 +193,37 @@ public class Note {
 
     public void setLastRevisedAt(Instant lastRevisedAt) {
         this.lastRevisedAt = lastRevisedAt;
+    }
+
+    public Platform getPlatform() {
+        return platform;
+    }
+
+    public void setPlatform(Platform platform) {
+        this.platform = platform;
+    }
+
+    public String getProblemUrl() {
+        return problemUrl;
+    }
+
+    public void setProblemUrl(String problemUrl) {
+        this.problemUrl = problemUrl;
+    }
+
+    public String getDifficulty() {
+        return difficulty;
+    }
+
+    public void setDifficulty(String difficulty) {
+        this.difficulty = difficulty;
+    }
+
+    public Instant getSolvedAt() {
+        return solvedAt;
+    }
+
+    public void setSolvedAt(Instant solvedAt) {
+        this.solvedAt = solvedAt;
     }
 }

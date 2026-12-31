@@ -14,11 +14,10 @@ import com.notepersona.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
+/** Reads and updates the user profile and the custom instructions. */
 @Service
 public class ProfileService {
 
@@ -38,17 +37,12 @@ public class ProfileService {
 
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(UUID userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
-
-        Map<String, String> subjectMap = buildSubjectMap(styleProfileRepository.findAllByUserId(userId));
-        return new ProfileResponse(ProfileResponse.ProfileUserDto.from(user), subjectMap);
+        return toResponse(findUser(userId));
     }
 
     @Transactional
     public ProfileResponse updateProfile(UUID userId, UpdateProfileRequest request) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+        User user = findUser(userId);
 
         if (request.name() != null) {
             if (request.name().isBlank()) {
@@ -67,48 +61,34 @@ public class ProfileService {
 
         userRepository.save(user);
 
-        if (request.styleProfiles() != null) {
-            for (Map.Entry<String, String> entry : request.styleProfiles().entrySet()) {
-                String subject = NoteConstants.validateSubject(entry.getKey());
-                String instructions = entry.getValue() == null ? "" : entry.getValue().trim();
-                if (instructions.length() > 2000) {
-                    throw new BadRequestException("Custom instructions for " + subject + " exceed 2,000 characters.");
-                }
-
-                StyleProfile profile = styleProfileRepository
-                        .findByUserIdAndSubject(userId, subject)
-                        .orElseGet(() -> {
-                            StyleProfile created = new StyleProfile();
-                            created.setUser(user);
-                            created.setSubject(subject);
-                            return created;
-                        });
-                profile.setCustomInstructions(instructions);
-                styleProfileRepository.save(profile);
-            }
+        if (request.customInstructions() != null) {
+            StyleProfile profile = findStyleProfile(userId).orElseGet(StyleProfile::new);
+            profile.setUser(user);
+            profile.setCustomInstructions(request.customInstructions().trim());
+            styleProfileRepository.save(profile);
         }
 
-        Map<String, String> subjectMap = buildSubjectMap(styleProfileRepository.findAllByUserId(userId));
-        return new ProfileResponse(ProfileResponse.ProfileUserDto.from(user), subjectMap);
+        return toResponse(user);
     }
 
     public CloneStyleResponse cloneStyle(CloneStyleRequest request) {
-        String subject = NoteConstants.validateSubject(request.subject());
-        GeminiService.StyleCloneResult result =
-                geminiService.cloneStyleFromSample(subject, request.sampleNote().trim());
-        return new CloneStyleResponse(true, subject, result.model(), result.customInstructions());
+        GeminiService.StyleCloneResult result = geminiService.cloneStyleFromSample(request.sampleNote().trim());
+        return new CloneStyleResponse(true, result.model(), result.customInstructions());
     }
 
-    private Map<String, String> buildSubjectMap(List<StyleProfile> rows) {
-        Map<String, String> map = new LinkedHashMap<>();
-        for (String subject : NoteConstants.SUBJECTS) {
-            map.put(subject, "");
-        }
-        for (StyleProfile row : rows) {
-            if (NoteConstants.SUBJECTS.contains(row.getSubject())) {
-                map.put(row.getSubject(), row.getCustomInstructions() != null ? row.getCustomInstructions() : "");
-            }
-        }
-        return map;
+    private User findUser(UUID userId) {
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+    }
+
+    private Optional<StyleProfile> findStyleProfile(UUID userId) {
+        return styleProfileRepository.findByUserIdAndSubject(userId, NoteConstants.SUBJECT);
+    }
+
+    private ProfileResponse toResponse(User user) {
+        String customInstructions = findStyleProfile(user.getId())
+                .map(StyleProfile::getCustomInstructions)
+                .orElse("");
+        return new ProfileResponse(ProfileResponse.ProfileUserDto.from(user), customInstructions);
     }
 }

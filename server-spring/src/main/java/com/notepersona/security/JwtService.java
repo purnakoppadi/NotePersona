@@ -15,6 +15,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Date;
 import java.util.UUID;
 
+/** Creates JWT tokens and checks the tokens that come with requests. */
 @Service
 public class JwtService {
 

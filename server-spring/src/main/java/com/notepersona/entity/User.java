@@ -12,6 +12,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
+/** One row of the users table. */
 @Entity
 @Table(
     name = "users",

@@ -1,11 +1,11 @@
 package com.notepersona.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.notepersona.config.NoteConstants;
+import com.notepersona.dto.CategoryCountDto;
 import com.notepersona.dto.GenerateNoteRequest;
 import com.notepersona.dto.GenerateNoteResponse;
 import com.notepersona.dto.GeneratedNoteDto;
+import com.notepersona.dto.NoteMetaResponse;
 import com.notepersona.dto.NoteRecordDto;
 import com.notepersona.dto.NotesListResponse;
 import com.notepersona.dto.RegenerateNoteRequest;
@@ -13,14 +13,19 @@ import com.notepersona.dto.RegenerateNoteResponse;
 import com.notepersona.dto.RevisionDeckResponse;
 import com.notepersona.dto.SaveNoteRequest;
 import com.notepersona.entity.Note;
+import com.notepersona.entity.SolvedProblem;
 import com.notepersona.entity.StyleProfile;
 import com.notepersona.entity.User;
+import com.notepersona.enums.NoteStatus;
 import com.notepersona.exception.BadRequestException;
 import com.notepersona.exception.ResourceNotFoundException;
+import com.notepersona.mapper.NoteMapper;
 import com.notepersona.repository.NoteRepository;
+import com.notepersona.repository.SolvedProblemRepository;
 import com.notepersona.repository.StyleProfileRepository;
 import com.notepersona.repository.UserRepository;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -28,12 +33,17 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 
+/**
+ * All note features: generate, save, list, categories, delete, regenerate and revise.
+ * Every query asks only for DSA notes, so old notes of other subjects stay hidden.
+ */
 @Service
 public class NoteService {
 
@@ -43,298 +53,313 @@ public class NoteService {
             "image/webp"
     );
     private static final long MAX_IMAGE_BYTES = 5L * 1024L * 1024L;
+    private static final int MAX_RAW_INPUT_LENGTH = 25_000;
 
     private final NoteRepository noteRepository;
     private final UserRepository userRepository;
     private final StyleProfileRepository styleProfileRepository;
+    private final SolvedProblemRepository solvedProblemRepository;
     private final GeminiService geminiService;
-    private final ObjectMapper objectMapper;
+    private final NoteMapper noteMapper;
 
     public NoteService(
             NoteRepository noteRepository,
             UserRepository userRepository,
             StyleProfileRepository styleProfileRepository,
+            SolvedProblemRepository solvedProblemRepository,
             GeminiService geminiService,
-            ObjectMapper objectMapper
+            NoteMapper noteMapper
     ) {
         this.noteRepository = noteRepository;
         this.userRepository = userRepository;
         this.styleProfileRepository = styleProfileRepository;
+        this.solvedProblemRepository = solvedProblemRepository;
         this.geminiService = geminiService;
-        this.objectMapper = objectMapper;
+        this.noteMapper = noteMapper;
     }
 
+    public NoteMetaResponse getMeta() {
+        List<NoteMetaResponse.StyleOption> styles = NoteConstants.STYLES.stream()
+                .map(id -> new NoteMetaResponse.StyleOption(id, NoteConstants.STYLE_DESCRIPTIONS.get(id)))
+                .toList();
+        return new NoteMetaResponse(styles, NoteConstants.CODING_LANGUAGES);
+    }
+
+    /** Creates a note from text. The text is already checked by @Valid in the controller. */
     @Transactional(readOnly = true)
     public GenerateNoteResponse generateNote(UUID userId, GenerateNoteRequest request) {
-        String subject = NoteConstants.validateSubject(request.subject());
-        User user = userId != null ? userRepository.findById(userId).orElse(null) : null;
-        String defaultStyle = user != null ? user.getDefaultStyle() : "cheat_sheet";
-        String defaultLang = user != null ? user.getCodingLanguage() : "Java";
-
-        String style = NoteConstants.validateStyleOrDefault(request.style(), defaultStyle);
-        String codingLanguage = resolveCodingLanguage(subject, request.codingLanguage(), defaultLang);
-        String customInstructions = resolveCustomInstructions(userId, subject, request.customInstructions());
-
-        GeminiService.GeneratedNoteResult result = geminiService.generateStructuredNote(
-                request.rawInput().trim(),
-                subject,
-                style,
-                codingLanguage,
-                request.topic(),
-                customInstructions,
-                null,
-                null
-        );
-
-        return new GenerateNoteResponse(
-                true,
-                new GenerateNoteResponse.Meta(
-                        subject,
-                        style,
-                        codingLanguage,
-                        result.model(),
-                        false,
-                        Instant.now()
-                ),
-                result.note()
-        );
+        return askGeminiForNote(userId, request, null, null);
     }
 
+    /** Creates a note from an image. The user can also add text, or send only text. */
     @Transactional(readOnly = true)
-    public GenerateNoteResponse generateNoteFromMedia(
-            UUID userId,
-            MultipartFile image,
-            String rawInput,
-            String subject,
-            String style,
-            String codingLanguage,
-            String topic,
-            String customInstructions
-    ) {
+    public GenerateNoteResponse generateNoteFromMedia(UUID userId, GenerateNoteRequest request, MultipartFile image) {
         boolean hasImage = image != null && !image.isEmpty();
-        String trimmedInput = rawInput == null ? "" : rawInput.trim();
+        String rawInput = trimOrEmpty(request.rawInput());
 
-        if (!hasImage && trimmedInput.isEmpty()) {
+        if (!hasImage && rawInput.isEmpty()) {
             throw new BadRequestException("Please provide either an image file or raw_input text.");
         }
-
-        if (trimmedInput.length() > 25_000) {
+        if (rawInput.length() > MAX_RAW_INPUT_LENGTH) {
             throw new BadRequestException("raw_input exceeds 25,000 characters.");
         }
 
-        String validSubject = NoteConstants.validateSubject(subject);
-        User user = userId != null ? userRepository.findById(userId).orElse(null) : null;
-        String defaultStyle = user != null ? user.getDefaultStyle() : "cheat_sheet";
-        String defaultLang = user != null ? user.getCodingLanguage() : "Java";
-
-        String validStyle = NoteConstants.validateStyleOrDefault(style, defaultStyle);
-        String validLanguage = resolveCodingLanguage(validSubject, codingLanguage, defaultLang);
-        String resolvedCustom = resolveCustomInstructions(userId, validSubject, customInstructions);
-
-        byte[] imageBytes = null;
-        String mimeType = null;
-        if (hasImage) {
-            mimeType = image.getContentType();
-            if (mimeType == null || !ALLOWED_IMAGE_TYPES.contains(mimeType)) {
-                throw new BadRequestException("Unsupported image type. Allowed formats: PNG, JPEG, WEBP.");
-            }
-            if (image.getSize() > MAX_IMAGE_BYTES) {
-                throw new BadRequestException("Uploaded image exceeds the 5MB size limit.");
-            }
-            try {
-                imageBytes = image.getBytes();
-            } catch (IOException ex) {
-                throw new BadRequestException("Unable to read uploaded image.");
-            }
+        if (!hasImage) {
+            return askGeminiForNote(userId, request, null, null);
         }
+        return askGeminiForNote(userId, request, readImage(image), image.getContentType());
+    }
+
+    /** The common code of generateNote and generateNoteFromMedia. The note is not saved here. */
+    private GenerateNoteResponse askGeminiForNote(
+            UUID userId,
+            GenerateNoteRequest request,
+            byte[] imageBytes,
+            String imageMimeType
+    ) {
+        User user = findUser(userId);
+        String rawInput = trimOrEmpty(request.rawInput());
+        String style = NoteConstants.validateStyleOrDefault(request.style(), user.getDefaultStyle());
+        String codingLanguage = resolveCodingLanguage(request.codingLanguage(), user.getCodingLanguage());
+        String customInstructions = resolveCustomInstructions(userId, request.customInstructions());
 
         GeminiService.GeneratedNoteResult result = geminiService.generateStructuredNote(
-                trimmedInput,
-                validSubject,
-                validStyle,
-                validLanguage,
-                topic,
-                resolvedCustom,
-                imageBytes,
-                mimeType
-        );
+                rawInput, style, codingLanguage, customInstructions, imageBytes, imageMimeType);
 
-        return new GenerateNoteResponse(
-                true,
-                new GenerateNoteResponse.Meta(
-                        validSubject,
-                        validStyle,
-                        validLanguage,
-                        result.model(),
-                        hasImage,
-                        Instant.now()
-                ),
-                result.note()
-        );
+        boolean hasImage = imageBytes != null;
+        GenerateNoteResponse.Meta meta = new GenerateNoteResponse.Meta(
+                style, codingLanguage, result.model(), hasImage, Instant.now());
+        return new GenerateNoteResponse(true, meta, result.note());
     }
 
     @Transactional
     public NoteRecordDto saveNote(UUID userId, SaveNoteRequest request) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+        return noteMapper.toRecordDto(noteRepository.save(newNote(userId, request)));
+    }
 
-        String subject = NoteConstants.validateSubject(request.subject());
-        String style = NoteConstants.validateStyleOrDefault(request.style(), user.getDefaultStyle());
-        String codingLanguage = resolveCodingLanguage(subject, request.codingLanguage(), user.getCodingLanguage());
-        List<String> normalizedTags = normalizeTags(request.tags());
+    /** Saves the note of a solved problem and connects both. If one part fails, nothing is saved. */
+    @Transactional
+    public void saveProblemNote(UUID userId, SolvedProblem problem, SaveNoteRequest request) {
+        Note note = newNote(userId, request);
+        note.setPlatform(problem.getPlatform());
+        note.setProblemUrl(problem.getUrl());
+        note.setDifficulty(problem.getDifficulty());
+        note.setSolvedAt(problem.getSolvedAt());
+        noteRepository.save(note);
+
+        problem.setNoteId(note.getId());
+        problem.setNoteStatus(NoteStatus.READY);
+        problem.setError(null);
+        solvedProblemRepository.save(problem);
+    }
+
+    private Note newNote(UUID userId, SaveNoteRequest request) {
+        User user = findUser(userId);
+        GeneratedNoteDto content = request.generatedJson();
+        if (!content.hasRequiredCode()) {
+            throw new BadRequestException("generated_json must have code for brute_force and optimal.");
+        }
 
         Note note = new Note();
         note.setUser(user);
-        note.setSubject(subject);
-        note.setStyle(style);
-        note.setCodingLanguage(codingLanguage);
+        note.setCategory(NoteConstants.categoryOrOthers(content.category()));
+        note.setStyle(NoteConstants.validateStyleOrDefault(request.style(), user.getDefaultStyle()));
+        note.setCodingLanguage(resolveCodingLanguage(request.codingLanguage(), user.getCodingLanguage()));
         note.setTitle(request.title().trim());
         note.setRawInput(request.rawInput().trim());
-        note.setGeneratedJson(writeJson(request.generatedJson()));
-        note.setTags(writeJson(normalizedTags));
-
-        Note saved = noteRepository.save(note);
-        return toRecordDto(saved);
+        note.setGeneratedJson(noteMapper.toJson(content));
+        note.setTags(noteMapper.toJson(normalizeTags(request.tags())));
+        return note;
     }
 
+    /** All filters are optional and work together. The available tags are the tags inside the category. */
     @Transactional(readOnly = true)
-    public NotesListResponse listNotes(UUID userId, String subject, String tag, String search, Integer days) {
-        String validSubject = resolveOptionalSubject(subject);
+    public NotesListResponse listNotes(UUID userId, String category, String tag, String search, Integer days) {
+        List<NoteRecordDto> matchingNotes = new ArrayList<>();
+        Set<String> availableTags = new TreeSet<>();
+
+        for (NoteRecordDto note : loadNotes(userId, days)) {
+            if (matchesCategory(note, category)) {
+                availableTags.addAll(note.tags());
+                if (matchesTag(note, tag) && matchesSearch(note, search)) {
+                    matchingNotes.add(note);
+                }
+            }
+        }
+        return new NotesListResponse(matchingNotes, new ArrayList<>(availableTags));
+    }
+
+    /** Counts the notes of each category. Empty categories are left out, and the biggest one comes first. */
+    @Transactional(readOnly = true)
+    public List<CategoryCountDto> countCategories(UUID userId, Integer days) {
+        List<NoteRecordDto> notes = loadNotes(userId, days);
+        List<CategoryCountDto> counts = new ArrayList<>();
+
+        for (String category : NoteConstants.CATEGORIES) {
+            int count = 0;
+            for (NoteRecordDto note : notes) {
+                if (matchesCategory(note, category)) {
+                    count++;
+                }
+            }
+            if (count > 0) {
+                counts.add(new CategoryCountDto(category, count));
+            }
+        }
+        counts.sort((first, second) -> second.count() - first.count());
+        return counts;
+    }
+
+    /** Loads the notes of one user. With days, only the notes that were solved or saved in the last days. */
+    private List<NoteRecordDto> loadNotes(UUID userId, Integer days) {
         Instant since = resolveSince(days);
 
-        List<Note> baseNotes;
-        if (validSubject == null && since == null) {
-            baseNotes = noteRepository.findAllByUserIdOrderByCreatedAtDesc(userId);
-        } else if (validSubject != null && since == null) {
-            baseNotes = noteRepository.findAllByUserIdAndSubjectOrderByCreatedAtDesc(userId, validSubject);
-        } else if (validSubject == null) {
-            baseNotes = noteRepository.findAllByUserIdAndCreatedAtGreaterThanEqualOrderByCreatedAtDesc(userId, since);
-        } else {
-            baseNotes = noteRepository.findAllByUserIdAndSubjectAndCreatedAtGreaterThanEqualOrderByCreatedAtDesc(
-                    userId,
-                    validSubject,
-                    since
-            );
+        List<Note> notes = (since == null)
+                ? noteRepository.findAllByUserIdAndSubjectOrderByCreatedAtDesc(userId, NoteConstants.SUBJECT)
+                : noteRepository.findAllSince(userId, NoteConstants.SUBJECT, since);
+
+        return notes.stream().map(noteMapper::toRecordDto).toList();
+    }
+
+    /** True if no category is selected, or if the note is in the selected category. */
+    private boolean matchesCategory(NoteRecordDto note, String category) {
+        return category == null || category.isBlank() || note.category().equals(category);
+    }
+
+    /** True if no tag is selected, or if the note has the selected tag. */
+    private boolean matchesTag(NoteRecordDto note, String tag) {
+        if (tag == null || tag.isBlank()) {
+            return true;
         }
-
-        List<NoteRecordDto> mapped = baseNotes.stream().map(this::toRecordDto).toList();
-
-        Set<String> availableTags = new TreeSet<>();
-        for (NoteRecordDto dto : mapped) {
-            availableTags.addAll(dto.tags());
+        for (String noteTag : note.tags()) {
+            if (noteTag.equalsIgnoreCase(tag.trim())) {
+                return true;
+            }
         }
+        return false;
+    }
 
-        String normalizedTag = tag == null ? "" : tag.trim().toLowerCase(Locale.ROOT);
-        String normalizedSearch = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
+    /** True if there is no search text, or if the title or the pattern contains it. */
+    private boolean matchesSearch(NoteRecordDto note, String search) {
+        if (search == null || search.isBlank()) {
+            return true;
+        }
+        String searchText = search.trim().toLowerCase(Locale.ROOT);
+        String title = note.title().toLowerCase(Locale.ROOT);
 
-        List<NoteRecordDto> filtered = mapped.stream()
-                .filter(dto -> normalizedTag.isEmpty() || dto.tags().stream()
-                        .anyMatch(t -> t.toLowerCase(Locale.ROOT).equals(normalizedTag)))
-                .filter(dto -> {
-                    if (normalizedSearch.isEmpty()) return true;
-                    boolean titleMatch = dto.title().toLowerCase(Locale.ROOT).contains(normalizedSearch);
-                    String pattern = dto.generatedJson() != null && dto.generatedJson().patternOrTopic() != null
-                            ? dto.generatedJson().patternOrTopic().toLowerCase(Locale.ROOT)
-                            : "";
-                    return titleMatch || pattern.contains(normalizedSearch);
-                })
-                .toList();
+        String pattern = "";
+        if (note.generatedJson() != null && note.generatedJson().patternOrTopic() != null) {
+            pattern = note.generatedJson().patternOrTopic().toLowerCase(Locale.ROOT);
+        }
+        return title.contains(searchText) || pattern.contains(searchText);
+    }
 
-        return new NotesListResponse(filtered, List.copyOf(availableTags));
+    @Transactional
+    public NoteRecordDto changeCategory(UUID userId, UUID noteId, String category) {
+        Note note = findNote(userId, noteId);
+        note.setCategory(NoteConstants.validateCategory(category));
+        return noteMapper.toRecordDto(noteRepository.save(note));
     }
 
     @Transactional
     public void deleteNote(UUID userId, UUID noteId) {
-        Note note = noteRepository.findByIdAndUserId(noteId, userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Note not found."));
-        noteRepository.delete(note);
+        noteRepository.delete(findNote(userId, noteId));
+
+        // The solved problem stays in the list, and the user can create a new note for it
+        SolvedProblem problem = solvedProblemRepository.findByUserIdAndNoteId(userId, noteId).orElse(null);
+        if (problem != null) {
+            problem.setNoteId(null);
+            problem.setNoteStatus(NoteStatus.NOT_REQUESTED);
+            solvedProblemRepository.save(problem);
+        }
     }
 
     @Transactional
     public RegenerateNoteResponse regenerateNote(UUID userId, UUID noteId, RegenerateNoteRequest request) {
-        Note existing = noteRepository.findByIdAndUserId(noteId, userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Note not found."));
-
-        String style = NoteConstants.validateStyleOrDefault(request.style(), existing.getStyle());
-        String codingLanguage = resolveCodingLanguage(
-                existing.getSubject(),
-                request.codingLanguage(),
-                existing.getCodingLanguage()
-        );
-
-        String customInstructions = resolveCustomInstructions(userId, existing.getSubject(), request.customInstructions());
+        Note note = findNote(userId, noteId);
+        String style = NoteConstants.validateStyleOrDefault(request.style(), note.getStyle());
+        String codingLanguage = resolveCodingLanguage(request.codingLanguage(), note.getCodingLanguage());
+        String customInstructions = resolveCustomInstructions(userId, request.customInstructions());
 
         GeminiService.GeneratedNoteResult result = geminiService.generateStructuredNote(
-                existing.getRawInput(),
-                existing.getSubject(),
-                style,
-                codingLanguage,
-                null,
-                customInstructions,
-                null,
-                null
-        );
+                note.getRawInput(), style, codingLanguage, customInstructions, null, null);
+        GeneratedNoteDto newContent = result.note();
 
-        GeneratedNoteDto regenerated = result.note();
-        existing.setTitle(
-                regenerated.title() != null && !regenerated.title().isBlank()
-                        ? regenerated.title()
-                        : existing.getTitle()
-        );
-        existing.setStyle(style);
-        existing.setCodingLanguage(codingLanguage);
-        existing.setGeneratedJson(writeJson(regenerated));
-        existing.setTags(writeJson(normalizeTags(regenerated.tags())));
-        existing.setLastRevisedAt(Instant.now());
+        if (newContent.title() != null && !newContent.title().isBlank()) {
+            note.setTitle(newContent.title());
+        }
+        note.setCategory(newContent.category());
+        note.setStyle(style);
+        note.setCodingLanguage(codingLanguage);
+        note.setGeneratedJson(noteMapper.toJson(newContent));
+        note.setTags(noteMapper.toJson(normalizeTags(newContent.tags())));
+        note.setLastRevisedAt(Instant.now());
 
-        Note saved = noteRepository.save(existing);
-        return new RegenerateNoteResponse(true, result.model(), toRecordDto(saved));
+        Note saved = noteRepository.save(note);
+        return new RegenerateNoteResponse(true, result.model(), noteMapper.toRecordDto(saved));
     }
 
     @Transactional(readOnly = true)
-    public RevisionDeckResponse getRevisionDeck(UUID userId, Integer limit, String subject, Integer days) {
+    public RevisionDeckResponse getRevisionDeck(UUID userId, Integer limit, String category, Integer days) {
         int resolvedLimit = limit == null ? 5 : limit;
         if (resolvedLimit < 1 || resolvedLimit > 50) {
             throw new BadRequestException("limit must be an integer between 1 and 50.");
         }
 
-        String validSubject = resolveOptionalSubject(subject);
         Instant since = resolveSince(days);
-        PageRequest pageRequest = PageRequest.of(0, resolvedLimit);
+        // Old notes have no category in the database, so with a category we load all notes and filter below
+        boolean hasCategory = category != null && !category.isBlank();
+        Pageable page = hasCategory ? Pageable.unpaged() : PageRequest.of(0, resolvedLimit);
 
         List<Note> matched = (since == null)
-                ? noteRepository.findRevisionDeck(userId, validSubject, pageRequest)
-                : noteRepository.findRevisionDeckSince(userId, validSubject, since, pageRequest);
+                ? noteRepository.findRevisionDeck(userId, NoteConstants.SUBJECT, page)
+                : noteRepository.findRevisionDeckSince(userId, NoteConstants.SUBJECT, since, page);
 
-        List<NoteRecordDto> notes = matched.stream()
-                .map(this::toRecordDto)
-                .toList();
-
-        return new RevisionDeckResponse(notes, notes.size());
+        List<NoteRecordDto> deck = new ArrayList<>();
+        for (Note note : matched) {
+            NoteRecordDto dto = noteMapper.toRecordDto(note);
+            if (deck.size() < resolvedLimit && matchesCategory(dto, category)) {
+                deck.add(dto);
+            }
+        }
+        return new RevisionDeckResponse(deck, deck.size());
     }
 
     @Transactional
     public NoteRecordDto markRevised(UUID userId, UUID noteId) {
-        Note note = noteRepository.findByIdAndUserId(noteId, userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Note not found."));
+        Note note = findNote(userId, noteId);
         note.setLastRevisedAt(Instant.now());
-        Note saved = noteRepository.save(note);
-        return toRecordDto(saved);
+        return noteMapper.toRecordDto(noteRepository.save(note));
     }
 
-    private String resolveCodingLanguage(String subject, String requestedLanguage, String fallbackLanguage) {
-        if (!"DSA".equals(subject)) {
-            return null;
+    private User findUser(UUID userId) {
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+    }
+
+    private Note findNote(UUID userId, UUID noteId) {
+        return noteRepository.findByIdAndUserIdAndSubject(noteId, userId, NoteConstants.SUBJECT)
+                .orElseThrow(() -> new ResourceNotFoundException("Note not found."));
+    }
+
+    private byte[] readImage(MultipartFile image) {
+        String mimeType = image.getContentType();
+        if (mimeType == null || !ALLOWED_IMAGE_TYPES.contains(mimeType)) {
+            throw new BadRequestException("Unsupported image type. Allowed formats: PNG, JPEG, WEBP.");
         }
+        if (image.getSize() > MAX_IMAGE_BYTES) {
+            throw new BadRequestException("Uploaded image exceeds the 5MB size limit.");
+        }
+        try {
+            return image.getBytes();
+        } catch (IOException ex) {
+            throw new BadRequestException("Unable to read uploaded image.");
+        }
+    }
+
+    private String resolveCodingLanguage(String requestedLanguage, String fallbackLanguage) {
         String fallback = (fallbackLanguage == null || fallbackLanguage.isBlank()) ? "Java" : fallbackLanguage;
         return NoteConstants.validateLanguageOrDefault(requestedLanguage, fallback);
-    }
-
-    private String resolveOptionalSubject(String subject) {
-        if (subject != null && !subject.isBlank() && !"All".equalsIgnoreCase(subject.trim())) {
-            return NoteConstants.validateSubject(subject.trim());
-        }
-        return null;
     }
 
     private Instant resolveSince(Integer days) {
@@ -347,77 +372,32 @@ public class NoteService {
         return Instant.now().minus(days, ChronoUnit.DAYS);
     }
 
-    private String resolveCustomInstructions(UUID userId, String subject, String requestedCustomInstructions) {
+    private String resolveCustomInstructions(UUID userId, String requestedCustomInstructions) {
         if (requestedCustomInstructions != null) {
             return requestedCustomInstructions;
         }
-        if (userId == null) {
-            return "";
-        }
         return styleProfileRepository
-                .findByUserIdAndSubject(userId, subject)
+                .findByUserIdAndSubject(userId, NoteConstants.SUBJECT)
                 .map(StyleProfile::getCustomInstructions)
                 .orElse("");
     }
 
-    private NoteRecordDto toRecordDto(Note note) {
-        return new NoteRecordDto(
-                note.getId(),
-                note.getUser().getId(),
-                note.getSubject(),
-                note.getStyle(),
-                note.getCodingLanguage(),
-                note.getTitle(),
-                note.getRawInput(),
-                readNoteJson(note.getGeneratedJson()),
-                readTagsJson(note.getTags()),
-                note.getCreatedAt(),
-                note.getLastRevisedAt()
-        );
+    private String trimOrEmpty(String text) {
+        return (text == null) ? "" : text.trim();
     }
 
+    /** Makes tags lowercase and removes empty and repeated ones. */
     private List<String> normalizeTags(List<String> tags) {
-        if (tags == null) return List.of();
-        return tags.stream()
-                .filter(t -> t != null && !t.isBlank())
-                .map(t -> t.trim().toLowerCase(Locale.ROOT))
-                .distinct()
-                .toList();
-    }
-
-    private String writeJson(Object value) {
-        try {
-            return objectMapper.writeValueAsString(value);
-        } catch (Exception ex) {
-            throw new IllegalStateException("Failed to serialize JSON.", ex);
+        List<String> cleanTags = new ArrayList<>();
+        if (tags == null) {
+            return cleanTags;
         }
-    }
-
-    private GeneratedNoteDto readNoteJson(String raw) {
-        try {
-            return objectMapper.readValue(raw, GeneratedNoteDto.class);
-        } catch (Exception ex) {
-            return new GeneratedNoteDto(
-                    "Note",
-                    "",
-                    "",
-                    "",
-                    List.of(),
-                    "N/A",
-                    "",
-                    "",
-                    List.of()
-            );
+        for (String tag : tags) {
+            String cleanTag = trimOrEmpty(tag).toLowerCase(Locale.ROOT);
+            if (!cleanTag.isEmpty() && !cleanTags.contains(cleanTag)) {
+                cleanTags.add(cleanTag);
+            }
         }
-    }
-
-    private List<String> readTagsJson(String raw) {
-        if (raw == null || raw.isBlank()) return List.of();
-        try {
-            return objectMapper.readValue(raw, new TypeReference<>() {
-            });
-        } catch (Exception ex) {
-            return List.of();
-        }
+        return cleanTags;
     }
 }

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/** Request to write a saved note again in another style. */
 public record RegenerateNoteRequest(
     @NotBlank(message = "style is required.")
     String style,

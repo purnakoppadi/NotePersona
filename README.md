@@ -1,6 +1,6 @@
 # NotePersona
 
-*Turn messy code, voice notes, and screenshots into structured placement revision decks—tailored to the way you learn.*
+*Turn messy code, voice notes, and screenshots into structured DSA revision decks—tailored to the way you learn.*
 
 ![Java 21](https://img.shields.io/badge/Java-21-0F766E?style=flat-square&logo=openjdk&logoColor=white)
 ![Spring Boot 3.5.6](https://img.shields.io/badge/Spring%20Boot-3.5.6-0F766E?style=flat-square&logo=springboot&logoColor=white)
@@ -22,25 +22,24 @@
 
 ## The Problem & Solution
 
-Placement preparation across **DSA**, **Aptitude**, and **Core CS** fails at revision time for three predictable reasons:
+**DSA** interview preparation fails at revision time for three predictable reasons:
 
-1. **Too much friction after solving a problem** — After debugging a hard problem or finishing a mock test, nobody wants to spend 20 minutes formatting clean study docs.
-2. **Generic notes don't stick** — Some learners remember visual dry-run flowcharts, others want ultra-dense cheat sheets, and others need exam-trap callouts.
+1. **Too much friction after solving a problem** — After debugging a hard problem, nobody wants to spend 20 minutes formatting clean study docs.
+2. **Generic notes don't stick** — Some learners remember visual dry-run flowcharts, others want ultra-dense cheat sheets, and others need edge-case callouts.
 3. **Last-week amnesia** — Solving 10–15 problems a week doesn't help if half of them are forgotten before interview day.
 
-**NotePersona fixes all three in seconds:** dump rough code, speak a quick Voice Dump, or upload a whiteboard/problem screenshot, and NotePersona converts it into subject-accurate, style-matched revision cards backed by a 5-minute spaced-repetition deck.
+**NotePersona fixes all three in seconds:** dump rough code, speak a quick Voice Dump, or upload a whiteboard/problem screenshot, and NotePersona converts it into accurate, style-matched revision cards backed by a 5-minute spaced-repetition deck.
 
 ---
 
 ## Key Features
 
 - **Zero-Effort Multi-Modal Capture:** Paste raw text or rough code, dictate hands-free via **Voice Dump** (Web Speech API), or upload PNG/JPEG/WEBP screenshots for **Screenshot/Whiteboard OCR** using Google Gemini.
-- **Strict Subject Separation:** Dedicated input fields, card labels, and AI system prompts for:
-  - **DSA:** Algorithmic patterns, clean multi-line indented code (`Java`, `C++`, `Python`), edge cases, Big-O complexity, and Mermaid dry-run flowcharts.
-  - **Aptitude:** Pure math formulas, speed shortcuts, common exam traps, and step-by-step arithmetic solved examples—with zero stray programming code.
-  - **Core CS:** OS, DBMS, Computer Networks, and OOPs definitions, key differences, real-world analogies, SQL snippets (when relevant), and interview gotchas.
+- **Built for DSA:** Every note has a problem summary, the core intuition, the **Brute Force**, **Better**, and **Optimal** solutions with full code (`Java`, `C++`, `Python`), steps, and the reason for the Big-O, a dry run, edge cases, and key takeaways. The Visual style also adds a Mermaid flowchart.
+- **Automatic Category Folders:** Gemini puts every note into one of 20 categories (Stack, Graph, Dynamic Programming, ...). My Notes shows them as folders with note counts, and you can change the category of a note at any time.
+- **Automatic Notes from Coding Platforms:** Type your username or paste your public profile link for LeetCode, GeeksforGeeks, CodeChef, HackerRank, or Codeforces. The app looks for newly solved problems every hour and writes their notes in the background, starting with the problems of the day you connect. It only reads public data and never asks for a password.
 - **Style Profiles & Style Cloning:** Save default coding language and learning style (`Cheat Sheet`, `Visual Trace`, `Exam Traps`, `Beginner`), or paste one of your own past notes to extract reusable custom instructions automatically.
-- **Time-Window Practice & Revision Filters:** Filter your saved library and launch revision decks for **All Time**, **Last 7 Days**, **Last 30 Days**, or **Last 60 Days** with one click (*Revise This Set*).
+- **Time-Window Practice & Revision Filters:** Filter your folders and notes and launch revision decks by the day a problem was solved for **All Time**, **Last 7 Days**, **Last 30 Days**, or **Last 60 Days** with one click (*Revise This Set* uses the selected category and days).
 - **5-Minute Quick Revise:** Spaced-repetition flashcards prioritized by `last_revised_at ASC NULLS FIRST, created_at ASC`, with `Space` to reveal, `Got It (Mark Revised)`, `Skip for Now`, and a live progress bar.
 - **Multi-User Auth & Isolation:** Stateless JWT authentication (`BCrypt` password hashing + `OncePerRequestFilter`) with every profile, note, and revision query strictly scoped to the authenticated user in PostgreSQL.
 - **Editorial Light / Dark Mode:** Clean developer-grade UI with persistent `localStorage` theme preference.
@@ -54,6 +53,7 @@ Placement preparation across **DSA**, **Aptitude**, and **Core CS** fails at rev
 | **Frontend** | React 19, Vite, Tailwind CSS v4, React Router, Mermaid flowcharts, Lucide Icons |
 | **Backend** | Java 21, Spring Boot 3.5.6, Spring Security, JWT (`jjwt`), Spring Data JPA |
 | **Database** | PostgreSQL (Neon Serverless) |
+| **HTML Parser** | jsoup (reads problem statements and the CodeChef table) |
 | **AI** | Google Gemini REST API (`RestClient` + structured JSON `responseSchema`) |
 | **Deployment** | Vercel (`/client`), Render + Docker (`/server-spring`) |
 
@@ -70,28 +70,35 @@ flowchart LR
 
 ```text
 NotePersona/
+├── .github/workflows/
+│   └── hourly-sync.yml             # Wakes up the backend every hour and starts the sync
 ├── client/                         # React + Vite frontend (Vercel)
 │   ├── src/
-│   │   ├── components/             # NoteForm, NotePreview, NotesDashboard, QuickReviseView, StyleProfileView
-│   │   ├── constants/              # Subject options, styles, time windows, card labels
+│   │   ├── components/             # NoteForm, NotePreview, NoteBody, NotesDashboard, CategoryFolders, QuickReviseView, StyleProfileView, CodingPlatforms, PlatformRow, SolvedProblems
+│   │   ├── constants/              # Styles, languages, categories, time windows, day filters, card labels
 │   │   ├── context/                # AuthContext (JWT session) & ThemeContext (Light/Dark)
 │   │   ├── pages/                  # LandingPage, LoginPage, RegisterPage, AppPage
-│   │   └── services/               # Fetch API client with Bearer token & 401 handling
+│   │   ├── services/               # Fetch API client with Bearer token & 401 handling
+│   │   └── utils/                  # Note text helpers, Copy Markdown & "25 minutes ago"
 │   ├── index.html
 │   ├── package.json
 │   ├── vercel.json                 # SPA rewrite rules
 │   └── vite.config.js              # Local /api proxy to localhost:8080
 ├── server-spring/                  # Java Spring Boot backend (Render / Docker)
 │   ├── src/main/java/com/notepersona/
-│   │   ├── config/                 # AppProperties, NoteConstants, RestClientConfig
-│   │   ├── controller/             # AuthController, ProfileController, NotesController, HealthController
+│   │   ├── client/                 # PlatformClient, LeetCodeClient, GeeksForGeeksClient, CodeChefClient, HackerRankClient, CodeforcesClient
+│   │   ├── config/                 # AppProperties, NoteConstants, IndiaTime, BackgroundConfig, PlatformHttpConfig
+│   │   ├── controller/             # AuthController, ProfileController, NotesController, PlatformController, ProblemController, InternalSyncController, HealthController
 │   │   ├── dto/                    # Request & response records
-│   │   ├── entity/                 # User, StyleProfile, Note JPA entities
+│   │   ├── entity/                 # User, StyleProfile, Note, PlatformAccount, SolvedProblem JPA entities
+│   │   ├── enums/                  # Platform, NoteStatus, SolvedDay
 │   │   ├── exception/              # GlobalExceptionHandler (@RestControllerAdvice)
+│   │   ├── mapper/                 # NoteMapper, PlatformMapper (entity to DTO), HtmlMapper (HTML to text)
 │   │   ├── repository/             # Spring Data JPA repositories
+│   │   ├── scheduler/              # PlatformSyncScheduler (every hour)
 │   │   ├── security/               # SecurityConfig, JwtService, JwtAuthenticationFilter
-│   │   └── service/                # AuthService, ProfileService, NoteService, GeminiService, PromptBuilder
-│   ├── src/main/resources/         # application.yml & schema.sql
+│   │   └── service/                # AuthService, ProfileService, NoteService, GeminiService, HealthService, PromptBuilder, PlatformService, PlatformSyncService, InternalSyncService, AutoNoteService, ProfileLinkReader
+│   ├── src/main/resources/         # application.yml, schema.sql & drop-platform-checks.sql
 │   ├── src/test/java/com/notepersona/ # Integration & unit tests (H2 PostgreSQL mode)
 │   ├── Dockerfile                  # Multi-stage Eclipse Temurin 21 build/runtime
 │   └── pom.xml
@@ -107,20 +114,29 @@ NotePersona/
 | Method & Path | Auth | Description |
 | --- | --- | --- |
 | `GET /api/health` | Public | Service health check (`status`, `geminiConfigured`, `database`) |
-| `POST /api/auth/register` | Public | Register user, create 3 default subject style profiles, return `{ token, user }` |
+| `POST /api/auth/register` | Public | Register user, create a default style profile, return `{ token, user }` |
 | `POST /api/auth/login` | Public | Authenticate user credentials and return `{ token, user }` |
 | `GET /api/auth/me` | JWT | Return current authenticated user |
-| `GET /api/profile` | JWT | Fetch user defaults (`coding_language`, `default_style`) & subject `style_profiles` |
-| `PUT /api/profile` | JWT | Update user defaults and per-subject `custom_instructions` |
+| `GET /api/profile` | JWT | Fetch user defaults (`coding_language`, `default_style`) & `custom_instructions` |
+| `PUT /api/profile` | JWT | Update user defaults and `custom_instructions` |
 | `POST /api/profile/clone-style` | JWT | Analyze a sample note via Gemini and return 2–4 actionable style rules |
-| `POST /api/notes/generate` | JWT | Generate a structured 9-field study note (`DSA`, `Aptitude`, or `Core CS`) |
+| `POST /api/notes/generate` | JWT | Generate a detailed DSA note (brute force, better, optimal, dry run, category) |
 | `POST /api/notes/generate-from-media` | JWT | Multimodal note generation from uploaded PNG/JPEG/WEBP image (max 5 MB) |
-| `GET /api/notes` | JWT | List user notes with optional `subject`, `tag`, `search`, and `days` filters |
+| `GET /api/notes` | JWT | List user notes with optional `category`, `tag`, `search`, and `days` filters |
+| `GET /api/notes/categories` | JWT | Count the notes of each category, with optional `days` |
 | `POST /api/notes` | JWT | Save a generated note for the authenticated user |
 | `POST /api/notes/{id}/regenerate` | JWT | Regenerate a saved note in another learning style |
+| `PATCH /api/notes/{id}/category` | JWT | Move a note to another category |
 | `DELETE /api/notes/{id}` | JWT | Delete a user-owned note |
-| `GET /api/notes/revision-deck` | JWT | Fetch spaced-repetition deck (`limit`, `subject`, `days`) |
+| `GET /api/notes/revision-deck` | JWT | Fetch spaced-repetition deck (`limit`, `category`, `days`) |
 | `PATCH /api/notes/{id}/revise` | JWT | Update `last_revised_at` timestamp after reviewing a card |
+| `GET /api/platforms` | JWT | One row for each coding platform, connected or not |
+| `POST /api/platforms` | JWT | Check a username or profile link, then connect the platform or change its username |
+| `DELETE /api/platforms/{id}` | JWT | Remove a coding profile (notes are kept) |
+| `POST /api/platforms/sync` | JWT | Look for new solved problems now |
+| `GET /api/problems` | JWT | Solved problems of the last 7 days (Indian time) with their note status |
+| `POST /api/problems/{id}/note` | JWT | Create or retry the note of a solved problem |
+| `POST /api/internal/sync` | `X-Sync-Secret` header | Start the sync of all users in the background |
 
 ---
 
@@ -147,7 +163,10 @@ DATABASE_URL=jdbc:postgresql://localhost:5432/notepersona
 DB_USERNAME=postgres
 DB_PASSWORD=your_postgres_password
 GEMINI_API_KEY=your_gemini_api_key
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
+PLATFORM_SYNC_ENABLED=true
+PLATFORM_SYNC_INTERVAL=1h
+SYNC_SECRET=
 JWT_SECRET=replace-with-a-32-plus-byte-random-secret
 JWT_EXPIRATION_MS=86400000
 CORS_ORIGIN=http://localhost:5173
@@ -169,6 +188,23 @@ npm run dev
 ```
 
 Open `http://localhost:5173`. In local development, Vite automatically proxies `/api/*` requests to `http://localhost:8080`.
+
+---
+
+## Hourly Sync on Render
+
+The backend looks for new solved problems every hour, but Render's free server sleeps when nobody uses it. The GitHub workflow `hourly-sync.yml` wakes it up and starts the sync at minute 17 of every hour.
+
+1. Create a long random secret, for example in PowerShell with `[guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")`.
+2. In Render, add the environment variable `SYNC_SECRET` with this value.
+3. In GitHub, open **Settings → Secrets and variables → Actions** and add two secrets: `BACKEND_URL` (for example `https://notepersona.onrender.com`) and `SYNC_SECRET` with the same value.
+4. Open **Actions → Hourly sync → Run workflow** to test it.
+
+If `SYNC_SECRET` is empty on the server, `/api/internal/sync` always answers 401.
+
+### Databases from the first platform version
+
+A database that was already used when the app only knew LeetCode, GeeksforGeeks, and CodeChef refuses the new platforms. Run `server-spring/src/main/resources/drop-platform-checks.sql` once on it. It only removes these three old rules, never deletes data, and is safe to run twice. New databases do not need it.
 
 ---
 

@@ -3,8 +3,7 @@ package com.notepersona.dto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.Size;
 
-import java.util.Map;
-
+/** Request to update the profile. Fields that are null are not changed. */
 public record UpdateProfileRequest(
     @Size(max = 120, message = "Name must be 120 characters or fewer.")
     String name,
@@ -15,7 +14,8 @@ public record UpdateProfileRequest(
     @JsonProperty("default_style")
     String defaultStyle,
 
-    @JsonProperty("style_profiles")
-    Map<String, String> styleProfiles
+    @Size(max = 2000, message = "custom_instructions exceeds 2,000 characters.")
+    @JsonProperty("custom_instructions")
+    String customInstructions
 ) {
 }

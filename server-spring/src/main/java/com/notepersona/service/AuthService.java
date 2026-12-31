@@ -1,6 +1,5 @@
 package com.notepersona.service;
 
-import com.notepersona.config.NoteConstants;
 import com.notepersona.dto.AuthResponse;
 import com.notepersona.dto.LoginRequest;
 import com.notepersona.dto.RegisterRequest;
@@ -19,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Locale;
 import java.util.UUID;
 
+/** Creates accounts, checks logins and finds the current user. */
 @Service
 public class AuthService {
 
@@ -55,13 +55,9 @@ public class AuthService {
 
         User savedUser = userRepository.save(user);
 
-        for (String subject : NoteConstants.SUBJECTS) {
-            StyleProfile profile = new StyleProfile();
-            profile.setUser(savedUser);
-            profile.setSubject(subject);
-            profile.setCustomInstructions("");
-            styleProfileRepository.save(profile);
-        }
+        StyleProfile profile = new StyleProfile();
+        profile.setUser(savedUser);
+        styleProfileRepository.save(profile);
 
         String token = jwtService.generateToken(savedUser);
         return new AuthResponse(token, UserDto.from(savedUser));

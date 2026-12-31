@@ -22,6 +22,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.List;
 import java.util.Map;
 
+/** Security settings: which URLs need a login, CORS, and how passwords are hashed. */
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
@@ -58,6 +59,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/health").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
+                        // GitHub Actions has no login. InternalSyncService checks its secret header.
+                        .requestMatchers(HttpMethod.POST, "/api/internal/sync").permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

@@ -1,9 +1,3 @@
-export const SUBJECTS = [
-  { id: 'DSA', label: 'DSA', hint: 'Algorithms, patterns & complexity' },
-  { id: 'Aptitude', label: 'Aptitude', hint: 'Shortcuts, ratios & timed math' },
-  { id: 'Core CS', label: 'Core CS', hint: 'OS, DBMS, CN & OOP internals' },
-];
-
 export const STYLES = [
   {
     id: 'cheat_sheet',
@@ -29,55 +23,48 @@ export const STYLES = [
 
 export const CODING_LANGUAGES = ['Java', 'C++', 'Python'];
 
-export const APTITUDE_TOPICS = [
-  'Percentages & Profit/Loss',
-  'Time, Speed & Distance',
-  'Time & Work',
-  'Ratios & Mixtures',
-  'Permutations & Probability',
-  'Number System & Puzzles',
+// Keep this list the same as CATEGORIES in NoteConstants.java
+export const CATEGORIES = [
+  'Array',
+  'String',
+  'Hashing',
+  'Two Pointers',
+  'Sliding Window',
+  'Binary Search',
+  'Sorting',
+  'Stack',
+  'Queue',
+  'Linked List',
+  'Tree',
+  'Heap',
+  'Graph',
+  'Recursion & Backtracking',
+  'Greedy',
+  'Dynamic Programming',
+  'Trie',
+  'Bit Manipulation',
+  'Math',
+  'Others',
 ];
 
-export const CORE_CS_AREAS = [
-  'Operating Systems (OS)',
-  'DBMS & SQL',
-  'Computer Networks (CN)',
-  'OOPs & System Design',
+// The tabs of a note. The id is the name of the field in the note.
+export const APPROACHES = [
+  { id: 'brute_force', label: 'Brute Force', reason: 'Why it is slow' },
+  { id: 'better_approach', label: 'Better', reason: 'Why it is better' },
+  { id: 'optimal', label: 'Optimal', reason: 'Why it works' },
 ];
 
-export const SUBJECT_CARD_LABELS = {
-  DSA: {
-    intuition: 'Core Intuition',
-    approach: 'Approach / Pattern',
-    traps: 'Edge Cases & Traps',
-    complexity: 'Complexity',
-    example: 'Code Solution',
-  },
-  Aptitude: {
-    intuition: 'Core Concept',
-    approach: 'Key Formula & Shortcut',
-    traps: 'Common Exam Traps',
-    complexity: 'Time Target / Difficulty',
-    example: 'Solved Step-by-Step Example',
-  },
-  'Core CS': {
-    intuition: 'Core Definition',
-    approach: 'How It Works / Key Differences',
-    traps: 'Interview Traps & Gotchas',
-    complexity: 'Complexity',
-    example: 'Real-World Example / Query',
-  },
+// The labels approach, complexity and example are only used by old notes.
+export const CARD_LABELS = {
+  summary: 'Problem Summary',
+  intuition: 'Core Intuition',
+  dryRun: 'Dry Run (Optimal)',
+  traps: 'Edge Cases & Traps',
+  takeaways: 'Key Takeaways',
+  approach: 'Approach / Pattern',
+  complexity: 'Complexity',
+  example: 'Code Solution',
 };
-
-export function getSubjectCardLabels(subject) {
-  return SUBJECT_CARD_LABELS[subject] || SUBJECT_CARD_LABELS.DSA;
-}
-
-export function shouldShowComplexity(subject, value) {
-  if (subject === 'DSA') return true;
-  if (!value) return false;
-  return value.trim().toUpperCase() !== 'N/A';
-}
 
 export const TIME_WINDOWS = [
   { id: null, label: 'All Time', summary: 'across all time' },
@@ -86,12 +73,19 @@ export const TIME_WINDOWS = [
   { id: 60, label: 'Last 60 Days', summary: 'in the last 60 days' },
 ];
 
-export const SAMPLE_INPUTS = {
-  DSA: `Sliding window max subarray of size k or longest substring without repeating chars.
+// Filters for the list of solved problems. The server sends 7 days, and tells us the day of each problem.
+export const SOLVED_DAYS = [
+  { label: 'Today', days: ['TODAY'], empty: 'No problems solved today yet.' },
+  { label: 'Yesterday', days: ['YESTERDAY'], empty: 'No problems solved yesterday.' },
+  {
+    label: 'Last 7 Days',
+    days: ['TODAY', 'YESTERDAY', 'EARLIER'],
+    empty: 'No problems solved in the last 7 days.',
+  },
+];
+
+export const SAMPLE_INPUT = `Sliding window max subarray of size k or longest substring without repeating chars.
 rough code:
 int l=0, ans=0; set s;
 for(int r=0; r<n; r++){ while(s.contains(a[r])) s.remove(a[l++]); s.add(a[r]); ans=max(ans, r-l+1); }
-confused when to shrink window with if vs while and what if k is given.`,
-  Aptitude: `Two trains 120m and 180m long run in opposite directions at 54 km/h and 36 km/h. How long to cross each other completely? Also what if same direction? Keep forgetting 5/18 vs 18/5 conversion.`,
-  'Core CS': `DBMS normalization 1NF vs 2NF vs 3NF vs BCNF. Prime vs non-prime attributes, partial dependency, transitive dependency, and why BCNF is stricter than 3NF (lossless join vs dependency preservation).`,
-};
+confused when to shrink window with if vs while and what if k is given.`;

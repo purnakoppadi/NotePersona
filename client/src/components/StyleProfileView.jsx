@@ -1,30 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Check, Loader2, Save, SlidersHorizontal, Wand2 } from 'lucide-react';
-import { CODING_LANGUAGES, STYLES, SUBJECTS } from '../constants/options';
+import { CODING_LANGUAGES, STYLES } from '../constants/options';
 import { cloneStyle, updateProfile } from '../services/api';
-
-const SUBJECT_PLACEHOLDERS = {
-  DSA: 'e.g., Always compare brute force vs optimal, avoid recursion where iterative works, highlight off-by-one traps.',
-  Aptitude:
-    'e.g., Show the fastest ratio/percentage shortcut first, remind me of unit conversions (5/18 vs 18/5), keep steps crisp.',
-  'Core CS':
-    'e.g., Explain with real OS/DBMS examples, include a 2-line SQL or protocol snippet, and contrast similar terms.',
-};
 
 export default function StyleProfileView({ profile, onProfileUpdated }) {
   const [codingLanguage, setCodingLanguage] = useState('Java');
   const [defaultStyle, setDefaultStyle] = useState('cheat_sheet');
-  const [styleProfiles, setStyleProfiles] = useState({
-    DSA: '',
-    Aptitude: '',
-    'Core CS': '',
-  });
+  const [customInstructions, setCustomInstructions] = useState('');
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [error, setError] = useState('');
 
   // Style Cloning state
-  const [cloneSubject, setCloneSubject] = useState('DSA');
   const [sampleNote, setSampleNote] = useState('');
   const [cloning, setCloning] = useState(false);
   const [cloneNotice, setCloneNotice] = useState('');
@@ -34,11 +21,7 @@ export default function StyleProfileView({ profile, onProfileUpdated }) {
     if (!profile) return;
     setCodingLanguage(profile.user?.coding_language || 'Java');
     setDefaultStyle(profile.user?.default_style || 'cheat_sheet');
-    setStyleProfiles({
-      DSA: profile.style_profiles?.DSA || '',
-      Aptitude: profile.style_profiles?.Aptitude || '',
-      'Core CS': profile.style_profiles?.['Core CS'] || '',
-    });
+    setCustomInstructions(profile.custom_instructions || '');
   }, [profile]);
 
   const handleSubmit = async (e) => {
@@ -51,7 +34,7 @@ export default function StyleProfileView({ profile, onProfileUpdated }) {
       const updated = await updateProfile({
         coding_language: codingLanguage,
         default_style: defaultStyle,
-        style_profiles: styleProfiles,
+        custom_instructions: customInstructions,
       });
       onProfileUpdated?.(updated);
       setSavedNotice(true);
@@ -70,16 +53,10 @@ export default function StyleProfileView({ profile, onProfileUpdated }) {
     setCloneNotice('');
 
     try {
-      const data = await cloneStyle({
-        subject: cloneSubject,
-        sample_note: sampleNote,
-      });
-      setStyleProfiles((prev) => ({
-        ...prev,
-        [cloneSubject]: data.custom_instructions,
-      }));
+      const data = await cloneStyle({ sample_note: sampleNote });
+      setCustomInstructions(data.custom_instructions);
       setCloneNotice(
-        `Extracted ${cloneSubject} style rules below — review or tweak, then click "Save Profile".`
+        'Extracted your style rules below — review or tweak, then click "Save Profile".'
       );
     } catch (err) {
       setCloneError(err.message || 'Failed to analyze sample note.');
@@ -101,49 +78,26 @@ export default function StyleProfileView({ profile, onProfileUpdated }) {
               Clone My Own Style
             </h2>
             <p className="text-xs text-[#475569] dark:text-[#94A3B8]">
-              Paste one rough study note you wrote yourself. AI will extract your personal formatting rules and populate the subject instructions below.
+              Paste one rough study note you wrote yourself. AI will extract your personal formatting rules and populate the custom instructions below.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div>
-            <label
-              htmlFor="clone-subject"
-              className="mb-1.5 block text-xs font-semibold tracking-wider text-[#475569] uppercase dark:text-[#94A3B8]"
-            >
-              Target Subject
-            </label>
-            <select
-              id="clone-subject"
-              value={cloneSubject}
-              onChange={(e) => setCloneSubject(e.target.value)}
-              className="w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] focus:border-[#0F766E] focus:outline-none dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F1F5F9] dark:focus:border-[#14B8A6]"
-            >
-              {SUBJECTS.map((subj) => (
-                <option key={subj.id} value={subj.id}>
-                  {subj.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="sm:col-span-2">
-            <label
-              htmlFor="clone-sample"
-              className="mb-1.5 block text-xs font-semibold tracking-wider text-[#475569] uppercase dark:text-[#94A3B8]"
-            >
-              Your Past Sample Note
-            </label>
-            <textarea
-              id="clone-sample"
-              rows={3}
-              value={sampleNote}
-              onChange={(e) => setSampleNote(e.target.value)}
-              placeholder="Paste a short note you wrote in your own words, symbols, or bullet format..."
-              className="w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder-slate-400 focus:border-[#0F766E] focus:outline-none dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F1F5F9] dark:placeholder-slate-500 dark:focus:border-[#14B8A6]"
-            />
-          </div>
+        <div>
+          <label
+            htmlFor="clone-sample"
+            className="mb-1.5 block text-xs font-semibold tracking-wider text-[#475569] uppercase dark:text-[#94A3B8]"
+          >
+            Your Past Sample Note
+          </label>
+          <textarea
+            id="clone-sample"
+            rows={3}
+            value={sampleNote}
+            onChange={(e) => setSampleNote(e.target.value)}
+            placeholder="Paste a short note you wrote in your own words, symbols, or bullet format..."
+            className="w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder-slate-400 focus:border-[#0F766E] focus:outline-none dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F1F5F9] dark:placeholder-slate-500 dark:focus:border-[#14B8A6]"
+          />
         </div>
 
         {cloneError && (
@@ -195,7 +149,7 @@ export default function StyleProfileView({ profile, onProfileUpdated }) {
                 Personal Style Profile
               </h2>
               <p className="text-xs text-[#475569] dark:text-[#94A3B8]">
-                Defaults automatically pre-fill the Generate studio for each subject.
+                Defaults automatically pre-fill the Generate studio.
               </p>
             </div>
           </div>
@@ -250,37 +204,22 @@ export default function StyleProfileView({ profile, onProfileUpdated }) {
           </div>
         </div>
 
-        <div className="flex flex-col gap-4">
-          <h3 className="text-xs font-semibold tracking-wider text-[#475569] uppercase dark:text-[#94A3B8]">
-            Subject-Specific Formatting Rules
-          </h3>
-
-          {SUBJECTS.map((subj) => (
-            <div key={subj.id}>
-              <label
-                htmlFor={`rules-${subj.id}`}
-                className="mb-1.5 flex items-center justify-between text-sm font-medium text-[#0F172A] dark:text-[#F1F5F9]"
-              >
-                <span>{subj.label}</span>
-                <span className="text-xs text-[#475569] dark:text-[#94A3B8]">
-                  {subj.hint}
-                </span>
-              </label>
-              <textarea
-                id={`rules-${subj.id}`}
-                rows={3}
-                value={styleProfiles[subj.id] || ''}
-                onChange={(e) =>
-                  setStyleProfiles((prev) => ({
-                    ...prev,
-                    [subj.id]: e.target.value,
-                  }))
-                }
-                placeholder={SUBJECT_PLACEHOLDERS[subj.id]}
-                className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder-slate-400 focus:border-[#0F766E] focus:outline-none dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F1F5F9] dark:placeholder-slate-500 dark:focus:border-[#14B8A6]"
-              />
-            </div>
-          ))}
+        <div>
+          <label
+            htmlFor="profile-instructions"
+            className="mb-2 block text-xs font-semibold tracking-wider text-[#475569] uppercase dark:text-[#94A3B8]"
+          >
+            Custom Instructions
+          </label>
+          <textarea
+            id="profile-instructions"
+            rows={4}
+            maxLength={2000}
+            value={customInstructions}
+            onChange={(e) => setCustomInstructions(e.target.value)}
+            placeholder="e.g., Always compare brute force vs optimal, avoid recursion where iterative works, highlight off-by-one traps."
+            className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder-slate-400 focus:border-[#0F766E] focus:outline-none dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F1F5F9] dark:placeholder-slate-500 dark:focus:border-[#14B8A6]"
+          />
         </div>
 
         {error && (

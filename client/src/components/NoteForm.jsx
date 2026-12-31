@@ -2,9 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
-  Calculator,
-  Code2,
-  Cpu,
   Eye,
   ImagePlus,
   Loader2,
@@ -14,28 +11,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import {
-  APTITUDE_TOPICS,
-  CODING_LANGUAGES,
-  CORE_CS_AREAS,
-  SAMPLE_INPUTS,
-  STYLES,
-  SUBJECTS,
-} from '../constants/options';
-
-const RAW_INPUT_PLACEHOLDERS = {
-  DSA: 'Paste a LeetCode/GFG problem statement, rough code snippet, or dry run...',
-  Aptitude:
-    'Paste an aptitude word problem, formula, or shortcut question (or use Voice Dump)...',
-  'Core CS':
-    'Paste OS, DBMS, Networking, or OOPs interview notes or questions...',
-};
-
-const SUBJECT_ICONS = {
-  DSA: Code2,
-  Aptitude: Calculator,
-  'Core CS': Cpu,
-};
+import { CODING_LANGUAGES, SAMPLE_INPUT, STYLES } from '../constants/options';
 
 const STYLE_ICONS = {
   cheat_sheet: BookOpen,
@@ -95,7 +71,7 @@ export default function NoteForm({
   }, []);
 
   const handleLoadSample = () => {
-    onChange({ raw_input: SAMPLE_INPUTS[form.subject] || '' });
+    onChange({ raw_input: SAMPLE_INPUT });
   };
 
   const toggleVoiceDump = () => {
@@ -188,39 +164,6 @@ export default function NoteForm({
       onSubmit={onSubmit}
       className="flex flex-col gap-5 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#1E293B] dark:bg-[#111827]"
     >
-      {/* Subject Selector */}
-      <div>
-        <div className="mb-2 flex items-center justify-between">
-          <label className="text-xs font-semibold tracking-wider text-[#475569] uppercase dark:text-[#94A3B8]">
-            Subject
-          </label>
-          <span className="text-xs text-[#475569] dark:text-[#94A3B8]">
-            {SUBJECTS.find((s) => s.id === form.subject)?.hint}
-          </span>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {SUBJECTS.map((subject) => {
-            const Icon = SUBJECT_ICONS[subject.id];
-            const active = form.subject === subject.id;
-            return (
-              <button
-                key={subject.id}
-                type="button"
-                onClick={() => onChange({ subject: subject.id })}
-                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition ${
-                  active
-                    ? 'border-[#0F766E] bg-teal-50 text-[#0F766E] shadow-xs dark:border-[#14B8A6] dark:bg-teal-950/50 dark:text-[#14B8A6]'
-                    : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-slate-300 hover:text-[#0F172A] dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#94A3B8] dark:hover:border-slate-700 dark:hover:text-[#F1F5F9]'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {subject.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Style Selector */}
       <div>
         <label className="mb-2 block text-xs font-semibold tracking-wider text-[#475569] uppercase dark:text-[#94A3B8]">
@@ -260,82 +203,27 @@ export default function NoteForm({
         </div>
       </div>
 
-      {/* Subject-Specific Field */}
-      {form.subject === 'DSA' && (
-        <div>
-          <label
-            htmlFor="coding-language"
-            className="mb-2 block text-xs font-semibold tracking-wider text-[#475569] uppercase dark:text-[#94A3B8]"
-          >
-            Coding Language
-          </label>
-          <select
-            id="coding-language"
-            value={form.coding_language}
-            onChange={(e) => onChange({ coding_language: e.target.value })}
-            className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#0F766E] focus:outline-none dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F1F5F9] dark:focus:border-[#14B8A6]"
-          >
-            {CODING_LANGUAGES.map((lang) => (
-              <option key={lang} value={lang}>
-                {lang}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      {form.subject === 'Aptitude' && (
-        <div>
-          <label
-            htmlFor="aptitude-topic"
-            className="mb-2 block text-xs font-semibold tracking-wider text-[#475569] uppercase dark:text-[#94A3B8]"
-          >
-            Topic / Category{' '}
-            <span className="font-normal lowercase opacity-75">(optional)</span>
-          </label>
-          <select
-            id="aptitude-topic"
-            value={form.topic || ''}
-            onChange={(e) => onChange({ topic: e.target.value })}
-            className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#0F766E] focus:outline-none dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F1F5F9] dark:focus:border-[#14B8A6]"
-          >
-            <option value="">General / Auto-detect</option>
-            {APTITUDE_TOPICS.map((topic) => (
-              <option key={topic} value={topic}>
-                {topic}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      {form.subject === 'Core CS' && (
-        <div>
-          <label
-            htmlFor="core-cs-area"
-            className="mb-2 block text-xs font-semibold tracking-wider text-[#475569] uppercase dark:text-[#94A3B8]"
-          >
-            Core Subject Area{' '}
-            <span className="font-normal lowercase opacity-75">(optional)</span>
-          </label>
-          <select
-            id="core-cs-area"
-            value={form.topic || ''}
-            onChange={(e) => onChange({ topic: e.target.value })}
-            className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#0F766E] focus:outline-none dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F1F5F9] dark:focus:border-[#14B8A6]"
-          >
-            <option value="">General / Auto-detect</option>
-            {CORE_CS_AREAS.map((area) => (
-              <option key={area} value={area}>
-                {area}
-              </option>
-            ))}
-          </select>
-          <p className="mt-1.5 text-[11px] text-[#475569] dark:text-[#94A3B8]">
-            Focuses on concepts, comparisons, and protocol/OS flows. SQL or pseudocode only appears when directly relevant to DBMS or algorithms.
-          </p>
-        </div>
-      )}
+      {/* Coding Language */}
+      <div>
+        <label
+          htmlFor="coding-language"
+          className="mb-2 block text-xs font-semibold tracking-wider text-[#475569] uppercase dark:text-[#94A3B8]"
+        >
+          Coding Language
+        </label>
+        <select
+          id="coding-language"
+          value={form.coding_language}
+          onChange={(e) => onChange({ coding_language: e.target.value })}
+          className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#0F766E] focus:outline-none dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F1F5F9] dark:focus:border-[#14B8A6]"
+        >
+          {CODING_LANGUAGES.map((lang) => (
+            <option key={lang} value={lang}>
+              {lang}
+            </option>
+          ))}
+        </select>
+      </div>
 
       {/* Raw Input + Voice Dump */}
       <div>
@@ -376,7 +264,7 @@ export default function NoteForm({
               className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-xs font-medium text-[#475569] transition hover:border-[#0F766E]/50 hover:text-[#0F172A] dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#94A3B8] dark:hover:border-[#14B8A6]/50 dark:hover:text-[#F1F5F9]"
             >
               <Wand2 className="h-3.5 w-3.5 text-[#0F766E] dark:text-[#14B8A6]" />
-              Load {form.subject} sample
+              Load sample
             </button>
           </div>
         </div>
@@ -386,9 +274,7 @@ export default function NoteForm({
           rows={6}
           value={form.raw_input}
           onChange={(e) => onChange({ raw_input: e.target.value })}
-          placeholder={
-            RAW_INPUT_PLACEHOLDERS[form.subject] || RAW_INPUT_PLACEHOLDERS.DSA
-          }
+          placeholder="Paste a LeetCode/GFG problem statement, rough code snippet, or dry run..."
           className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3 text-sm leading-relaxed text-[#0F172A] placeholder-slate-400 focus:border-[#0F766E] focus:outline-none dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F1F5F9] dark:placeholder-slate-500 dark:focus:border-[#14B8A6]"
         />
 

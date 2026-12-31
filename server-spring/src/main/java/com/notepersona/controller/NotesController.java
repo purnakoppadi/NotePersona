@@ -1,16 +1,17 @@
 package com.notepersona.controller;
 
-import com.notepersona.config.NoteConstants;
+import com.notepersona.dto.CategoryCountDto;
+import com.notepersona.dto.ChangeCategoryRequest;
 import com.notepersona.dto.DeleteNoteResponse;
 import com.notepersona.dto.GenerateNoteRequest;
 import com.notepersona.dto.GenerateNoteResponse;
 import com.notepersona.dto.NoteActionResponse;
+import com.notepersona.dto.NoteMetaResponse;
 import com.notepersona.dto.NotesListResponse;
 import com.notepersona.dto.RegenerateNoteRequest;
 import com.notepersona.dto.RegenerateNoteResponse;
 import com.notepersona.dto.RevisionDeckResponse;
 import com.notepersona.dto.SaveNoteRequest;
-import com.notepersona.exception.UnauthorizedException;
 import com.notepersona.security.UserPrincipal;
 import com.notepersona.service.NoteService;
 import jakarta.validation.Valid;
@@ -30,9 +31,9 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
+/** Receives all /api/notes requests and passes them to NoteService. */
 @RestController
 @RequestMapping("/api/notes")
 public class NotesController {
@@ -44,18 +45,8 @@ public class NotesController {
     }
 
     @GetMapping("/meta")
-    public Map<String, Object> meta() {
-        List<Map<String, String>> styles = NoteConstants.STYLES.stream()
-                .map(id -> Map.of(
-                        "id", id,
-                        "description", NoteConstants.STYLE_DESCRIPTIONS.getOrDefault(id, "")
-                ))
-                .toList();
-        return Map.of(
-                "subjects", NoteConstants.SUBJECTS,
-                "styles", styles,
-                "coding_languages", NoteConstants.CODING_LANGUAGES
-        );
+    public NoteMetaResponse meta() {
+        return noteService.getMeta();
     }
 
     @PostMapping("/generate")
@@ -63,7 +54,6 @@ public class NotesController {
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody GenerateNoteRequest request
     ) {
-        requirePrincipal(principal);
         return noteService.generateNote(principal.userId(), request);
     }
 
@@ -72,23 +62,12 @@ public class NotesController {
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(value = "image", required = false) MultipartFile image,
             @RequestParam(value = "raw_input", required = false) String rawInput,
-            @RequestParam(value = "subject", required = false) String subject,
             @RequestParam(value = "style", required = false) String style,
             @RequestParam(value = "coding_language", required = false) String codingLanguage,
-            @RequestParam(value = "topic", required = false) String topic,
             @RequestParam(value = "custom_instructions", required = false) String customInstructions
     ) {
-        requirePrincipal(principal);
-        return noteService.generateNoteFromMedia(
-                principal.userId(),
-                image,
-                rawInput,
-                subject,
-                style,
-                codingLanguage,
-                topic,
-                customInstructions
-        );
+        GenerateNoteRequest request = new GenerateNoteRequest(rawInput, style, codingLanguage, customInstructions);
+        return noteService.generateNoteFromMedia(principal.userId(), request, image);
     }
 
     @PostMapping
@@ -97,20 +76,35 @@ public class NotesController {
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody SaveNoteRequest request
     ) {
-        requirePrincipal(principal);
         return new NoteActionResponse(true, noteService.saveNote(principal.userId(), request));
     }
 
     @GetMapping
     public NotesListResponse listNotes(
             @AuthenticationPrincipal UserPrincipal principal,
-            @RequestParam(value = "subject", required = false) String subject,
+            @RequestParam(value = "category", required = false) String category,
             @RequestParam(value = "tag", required = false) String tag,
             @RequestParam(value = "search", required = false) String search,
             @RequestParam(value = "days", required = false) Integer days
     ) {
-        requirePrincipal(principal);
-        return noteService.listNotes(principal.userId(), subject, tag, search, days);
+        return noteService.listNotes(principal.userId(), category, tag, search, days);
+    }
+
+    @GetMapping("/categories")
+    public List<CategoryCountDto> countCategories(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(value = "days", required = false) Integer days
+    ) {
+        return noteService.countCategories(principal.userId(), days);
+    }
+
+    @PatchMapping("/{id}/category")
+    public NoteActionResponse changeCategory(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID id,
+            @Valid @RequestBody ChangeCategoryRequest request
+    ) {
+        return new NoteActionResponse(true, noteService.changeCategory(principal.userId(), id, request.category()));
     }
 
     @DeleteMapping("/{id}")
@@ -118,7 +112,6 @@ public class NotesController {
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable UUID id
     ) {
-        requirePrincipal(principal);
         noteService.deleteNote(principal.userId(), id);
         return new DeleteNoteResponse(true, id);
     }
@@ -129,7 +122,6 @@ public class NotesController {
             @PathVariable UUID id,
             @Valid @RequestBody RegenerateNoteRequest request
     ) {
-        requirePrincipal(principal);
         return noteService.regenerateNote(principal.userId(), id, request);
     }
 
@@ -137,11 +129,10 @@ public class NotesController {
     public RevisionDeckResponse getRevisionDeck(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(value = "limit", required = false) Integer limit,
-            @RequestParam(value = "subject", required = false) String subject,
+            @RequestParam(value = "category", required = false) String category,
             @RequestParam(value = "days", required = false) Integer days
     ) {
-        requirePrincipal(principal);
-        return noteService.getRevisionDeck(principal.userId(), limit, subject, days);
+        return noteService.getRevisionDeck(principal.userId(), limit, category, days);
     }
 
     @PatchMapping("/{id}/revise")
@@ -149,13 +140,6 @@ public class NotesController {
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable UUID id
     ) {
-        requirePrincipal(principal);
         return new NoteActionResponse(true, noteService.markRevised(principal.userId(), id));
-    }
-
-    private void requirePrincipal(UserPrincipal principal) {
-        if (principal == null) {
-            throw new UnauthorizedException("Authentication required.");
-        }
     }
 }

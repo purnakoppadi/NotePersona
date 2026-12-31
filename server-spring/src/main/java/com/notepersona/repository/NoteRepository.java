@@ -11,26 +11,34 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Reads and saves rows of the notes table.
+ * Every query filters by subject, so old notes that are not DSA stay hidden but are not deleted.
+ */
 public interface NoteRepository extends JpaRepository<Note, UUID> {
-
-    List<Note> findAllByUserIdOrderByCreatedAtDesc(UUID userId);
 
     List<Note> findAllByUserIdAndSubjectOrderByCreatedAtDesc(UUID userId, String subject);
 
-    List<Note> findAllByUserIdAndCreatedAtGreaterThanEqualOrderByCreatedAtDesc(UUID userId, Instant since);
-
-    List<Note> findAllByUserIdAndSubjectAndCreatedAtGreaterThanEqualOrderByCreatedAtDesc(
-        UUID userId,
-        String subject,
-        Instant since
+    /** The date of a note is the day the problem was solved, or the day the note was saved. */
+    @Query("""
+        SELECT n FROM Note n
+        WHERE n.user.id = :userId
+          AND n.subject = :subject
+          AND COALESCE(n.solvedAt, n.createdAt) >= :since
+        ORDER BY n.createdAt DESC
+        """)
+    List<Note> findAllSince(
+        @Param("userId") UUID userId,
+        @Param("subject") String subject,
+        @Param("since") Instant since
     );
 
-    Optional<Note> findByIdAndUserId(UUID id, UUID userId);
+    Optional<Note> findByIdAndUserIdAndSubject(UUID id, UUID userId, String subject);
 
     @Query("""
         SELECT n FROM Note n
         WHERE n.user.id = :userId
-          AND (:subject IS NULL OR n.subject = :subject)
+          AND n.subject = :subject
         ORDER BY CASE WHEN n.lastRevisedAt IS NULL THEN 0 ELSE 1 END ASC,
                  n.lastRevisedAt ASC,
                  n.createdAt ASC
@@ -44,8 +52,8 @@ public interface NoteRepository extends JpaRepository<Note, UUID> {
     @Query("""
         SELECT n FROM Note n
         WHERE n.user.id = :userId
-          AND (:subject IS NULL OR n.subject = :subject)
-          AND n.createdAt >= :since
+          AND n.subject = :subject
+          AND COALESCE(n.solvedAt, n.createdAt) >= :since
         ORDER BY CASE WHEN n.lastRevisedAt IS NULL THEN 0 ELSE 1 END ASC,
                  n.lastRevisedAt ASC,
                  n.createdAt ASC

@@ -1,5 +1,6 @@
 package com.notepersona.entity;
 
+import com.notepersona.config.NoteConstants;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -16,6 +17,10 @@ import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * One row of the style_profiles table: the custom instructions of a user.
+ * The subject is always "DSA" for new rows.
+ */
 @Entity
 @Table(
     name = "style_profiles",
@@ -37,7 +42,7 @@ public class StyleProfile {
     private User user;
 
     @Column(nullable = false, length = 20)
-    private String subject;
+    private String subject = NoteConstants.SUBJECT;
 
     @Column(name = "custom_instructions", nullable = false, columnDefinition = "TEXT")
     private String customInstructions = "";

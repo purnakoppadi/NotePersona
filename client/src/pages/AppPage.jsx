@@ -7,6 +7,7 @@ import {
   User,
   Zap,
 } from 'lucide-react';
+import CodingPlatforms from '../components/CodingPlatforms';
 import NoteForm from '../components/NoteForm';
 import NotePreview from '../components/NotePreview';
 import NotesDashboard from '../components/NotesDashboard';
@@ -16,11 +17,14 @@ import { useAuth } from '../context/AuthContext';
 import { ThemeToggle } from '../context/ThemeContext';
 import {
   checkHealth,
-  fetchNotes,
+  fetchCategories,
+  fetchPlatforms,
+  fetchProblems,
   fetchProfile,
   generateNote,
   generateNoteFromMedia,
   saveNote,
+  syncPlatforms,
 } from '../services/api';
 
 const TABS = [
@@ -35,13 +39,13 @@ export default function AppPage() {
   const [activeTab, setActiveTab] = useState('generate');
   const [profile, setProfile] = useState(null);
   const [savedCount, setSavedCount] = useState(0);
+  const [accounts, setAccounts] = useState([]); // one row for each coding platform
+  const [problems, setProblems] = useState([]); // solved problems of the last 7 days
 
   const [form, setForm] = useState({
     raw_input: '',
-    subject: 'DSA',
     style: 'cheat_sheet',
     coding_language: 'Java',
-    topic: '',
     custom_instructions: '',
   });
   const [imageFile, setImageFile] = useState(null);
@@ -53,10 +57,39 @@ export default function AppPage() {
   const [revisePreset, setRevisePreset] = useState(null);
 
   const refreshCount = () => {
-    fetchNotes()
-      .then((data) => setSavedCount(data.notes?.length || 0))
+    fetchCategories()
+      .then((folders) => setSavedCount(folders.reduce((total, folder) => total + folder.count, 0)))
       .catch(() => {});
   };
+
+  const loadPlatforms = async () => {
+    const [newAccounts, newProblems] = await Promise.all([fetchPlatforms(), fetchProblems()]);
+    setAccounts(newAccounts);
+    setProblems(newProblems);
+  };
+
+  // The server also checks every hour, so we look again when the user comes back to this page
+  useEffect(() => {
+    const reload = () => loadPlatforms().catch(() => {});
+    window.addEventListener('focus', reload);
+    return () => window.removeEventListener('focus', reload);
+  }, []);
+
+  // Notes are written in the background. While one is waiting, we look again every 10 seconds.
+  const isWaiting = problems.some((problem) => problem.note_status === 'PENDING');
+  useEffect(() => {
+    if (!isWaiting) return undefined;
+    const timer = setInterval(() => {
+      if (!document.hidden) loadPlatforms().catch(() => {});
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [isWaiting]);
+
+  // The number next to "My Notes" is loaded again when a background note is ready or the tab changes
+  const readyNoteIds = problems.map((problem) => problem.note_id).join();
+  useEffect(() => {
+    refreshCount();
+  }, [readyNoteIds, activeTab]);
 
   useEffect(() => {
     let active = true;
@@ -64,6 +97,10 @@ export default function AppPage() {
     checkHealth().catch((err) => {
       if (active) console.warn('Health check unavailable:', err?.message || err);
     });
+
+    // Shows the saved problems first, and looks for new ones once when the app opens
+    loadPlatforms().catch(() => {});
+    syncPlatforms().then(loadPlatforms).catch(() => {});
 
     fetchProfile()
       .then((data) => {
@@ -73,15 +110,8 @@ export default function AppPage() {
           ...prev,
           style: data.user?.default_style || prev.style,
           coding_language: data.user?.coding_language || prev.coding_language,
-          custom_instructions:
-            data.style_profiles?.[prev.subject] ?? prev.custom_instructions,
+          custom_instructions: data.custom_instructions ?? prev.custom_instructions,
         }));
-      })
-      .catch(() => {});
-
-    fetchNotes()
-      .then((data) => {
-        if (active) setSavedCount(data.notes?.length || 0);
       })
       .catch(() => {});
 
@@ -91,16 +121,7 @@ export default function AppPage() {
   }, []);
 
   const handleFormChange = (patch) => {
-    setForm((prev) => {
-      const next = { ...prev, ...patch };
-      if (patch.subject) {
-        next.topic = '';
-        if (profile?.style_profiles) {
-          next.custom_instructions = profile.style_profiles[patch.subject] || '';
-        }
-      }
-      return next;
-    });
+    setForm((prev) => ({ ...prev, ...patch }));
   };
 
   const handleProfileUpdated = (updated) => {
@@ -109,7 +130,7 @@ export default function AppPage() {
       ...prev,
       style: updated.user?.default_style || prev.style,
       coding_language: updated.user?.coding_language || prev.coding_language,
-      custom_instructions: updated.style_profiles?.[prev.subject] ?? '',
+      custom_instructions: updated.custom_instructions ?? '',
     }));
   };
 
@@ -125,29 +146,12 @@ export default function AppPage() {
         const formData = new FormData();
         formData.append('image', imageFile);
         formData.append('raw_input', form.raw_input);
-        formData.append('subject', form.subject);
         formData.append('style', form.style);
-        if (form.subject === 'DSA') {
-          formData.append('coding_language', form.coding_language);
-        } else if (form.topic) {
-          formData.append('topic', form.topic);
-        }
+        formData.append('coding_language', form.coding_language);
         formData.append('custom_instructions', form.custom_instructions);
         data = await generateNoteFromMedia(formData);
       } else {
-        const payload = {
-          raw_input: form.raw_input,
-          subject: form.subject,
-          style: form.style,
-          custom_instructions: form.custom_instructions,
-          ...(form.subject === 'DSA'
-            ? { coding_language: form.coding_language }
-            : {
-                coding_language: null,
-                ...(form.topic ? { topic: form.topic } : {}),
-              }),
-        };
-        data = await generateNote(payload);
+        data = await generateNote(form);
       }
 
       const fallbackRawInput =
@@ -168,10 +172,8 @@ export default function AppPage() {
 
     try {
       await saveNote({
-        subject: result.meta.subject,
         style: result.meta.style,
-        coding_language:
-          result.meta.subject === 'DSA' ? result.meta.coding_language : null,
+        coding_language: result.meta.coding_language,
         title: result.note.title,
         raw_input: result.raw_input || form.raw_input || '[Image Note]',
         generated_json: result.note,
@@ -290,8 +292,8 @@ export default function AppPage() {
           <NotesDashboard
             onNotesChanged={refreshCount}
             onSwitchToGenerate={() => setActiveTab('generate')}
-            onReviseSet={({ subject, days }) => {
-              setRevisePreset({ subject, days, key: Date.now() });
+            onReviseSet={({ category, days }) => {
+              setRevisePreset({ category, days });
               setActiveTab('revise');
             }}
           />
@@ -305,10 +307,13 @@ export default function AppPage() {
         )}
 
         {activeTab === 'profile' && (
-          <StyleProfileView
-            profile={profile}
-            onProfileUpdated={handleProfileUpdated}
-          />
+          <>
+            <StyleProfileView
+              profile={profile}
+              onProfileUpdated={handleProfileUpdated}
+            />
+            <CodingPlatforms accounts={accounts} problems={problems} onReload={loadPlatforms} />
+          </>
         )}
       </main>
     </div>

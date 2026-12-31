@@ -13,17 +13,23 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/** Tests register, login, the health check and the login protection, with an in-memory database. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -57,119 +63,134 @@ class AuthControllerIntegrationTest {
     }
 
     @Test
-    void registerCreatesUserDefaultStyleProfilesAndAllowsMeLookup() throws Exception {
-        String payload = objectMapper.writeValueAsString(Map.of(
-                "name", "Asha Rao",
-                "email", "Asha@Example.com",
-                "password", "password123"
-        ));
-
-        MvcResult result = mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(payload))
+    void registerReturnsTokenAndUserWithDefaultSettings() throws Exception {
+        register("Asha Rao", "Asha@Example.com", "password123")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.token").isNotEmpty())
                 .andExpect(jsonPath("$.user.name").value("Asha Rao"))
                 .andExpect(jsonPath("$.user.email").value("asha@example.com"))
                 .andExpect(jsonPath("$.user.codingLanguage").value("Java"))
-                .andExpect(jsonPath("$.user.defaultStyle").value("cheat_sheet"))
-                .andReturn();
+                .andExpect(jsonPath("$.user.defaultStyle").value("cheat_sheet"));
+    }
 
-        JsonNode json = objectMapper.readTree(result.getResponse().getContentAsString());
-        String token = json.get("token").asText();
+    @Test
+    void registerCreatesOneDsaStyleProfile() throws Exception {
+        JsonNode json = readJson(register("Asha Rao", "asha@example.com", "password123"));
         UUID userId = UUID.fromString(json.get("user").get("id").asText());
 
-        assertThat(styleProfileRepository.findAllByUserId(userId)).hasSize(3);
+        assertThat(styleProfileRepository.count()).isEqualTo(1);
+        assertThat(styleProfileRepository.findByUserIdAndSubject(userId, "DSA")).isPresent();
+    }
 
-        mockMvc.perform(get("/api/auth/me")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+    @Test
+    void newUserCanReadAccountAndProfile() throws Exception {
+        JsonNode json = readJson(register("Asha Rao", "asha@example.com", "password123"));
+        String token = "Bearer " + json.get("token").asText();
+
+        mockMvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("asha@example.com"))
                 .andExpect(jsonPath("$.name").value("Asha Rao"));
 
-        mockMvc.perform(get("/api/profile")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+        mockMvc.perform(get("/api/profile").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.coding_language").value("Java"))
                 .andExpect(jsonPath("$.user.default_style").value("cheat_sheet"))
-                .andExpect(jsonPath("$.style_profiles.DSA").value(""))
-                .andExpect(jsonPath("$.style_profiles.Aptitude").value(""))
-                .andExpect(jsonPath("$.style_profiles['Core CS']").value(""));
+                .andExpect(jsonPath("$.custom_instructions").value(""))
+                .andExpect(jsonPath("$.style_profiles").doesNotExist());
     }
 
     @Test
-    void registerRejectsDuplicateEmailAndInvalidPayloads() throws Exception {
-        String validPayload = objectMapper.writeValueAsString(Map.of(
-                "name", "Dev",
-                "email", "dev@example.com",
-                "password", "password123"
-        ));
+    void registerRejectsEmailThatIsAlreadyUsed() throws Exception {
+        register("Dev", "dev@example.com", "password123").andExpect(status().isCreated());
 
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(validPayload))
-                .andExpect(status().isCreated());
-
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(validPayload))
+        register("Dev", "dev@example.com", "password123")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error").isNotEmpty());
+    }
 
-        String invalidPayload = objectMapper.writeValueAsString(Map.of(
-                "name", "",
-                "email", "not-an-email",
-                "password", "short"
-        ));
-
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(invalidPayload))
+    @Test
+    void registerRejectsInvalidData() throws Exception {
+        register("", "not-an-email", "short")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.error").isNotEmpty());
     }
 
     @Test
-    void loginAuthenticatesAndRejectsWrongPasswordOrMissingToken() throws Exception {
-        String registerPayload = objectMapper.writeValueAsString(Map.of(
-                "name", "Kiran",
-                "email", "kiran@example.com",
-                "password", "secret123"
-        ));
+    void loginReturnsTokenAndUser() throws Exception {
+        register("Kiran", "kiran@example.com", "secret123").andExpect(status().isCreated());
 
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(registerPayload))
-                .andExpect(status().isCreated());
-
-        String loginPayload = objectMapper.writeValueAsString(Map.of(
-                "email", "kiran@example.com",
-                "password", "secret123"
-        ));
-
-        mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(loginPayload))
+        login("kiran@example.com", "secret123")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty())
                 .andExpect(jsonPath("$.user.email").value("kiran@example.com"));
+    }
 
-        String badLoginPayload = objectMapper.writeValueAsString(Map.of(
-                "email", "kiran@example.com",
-                "password", "wrongpass"
-        ));
+    @Test
+    void loginRejectsWrongPassword() throws Exception {
+        register("Kiran", "kiran@example.com", "secret123").andExpect(status().isCreated());
 
-        mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(badLoginPayload))
+        login("kiran@example.com", "wrongpass")
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.error").value("Invalid email or password."));
+    }
 
-        mockMvc.perform(get("/api/auth/me"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.status").value(401));
+    @Test
+    void protectedUrlsReturn401WithoutValidToken() throws Exception {
+        String noteUrl = "/api/notes/" + UUID.randomUUID();
+        List<MockHttpServletRequestBuilder> requests = List.of(
+                get("/api/auth/me"),
+                get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer wrong-token"),
+                get("/api/profile"),
+                put("/api/profile"),
+                post("/api/profile/clone-style"),
+                get("/api/notes"),
+                post("/api/notes"),
+                get("/api/notes/meta"),
+                get("/api/notes/categories"),
+                post("/api/notes/generate"),
+                post("/api/notes/generate-from-media"),
+                get("/api/notes/revision-deck"),
+                delete(noteUrl),
+                post(noteUrl + "/regenerate"),
+                patch(noteUrl + "/revise"),
+                patch(noteUrl + "/category"),
+                get("/api/platforms"),
+                post("/api/platforms"),
+                post("/api/platforms/sync"),
+                delete("/api/platforms/" + UUID.randomUUID()),
+                get("/api/problems"),
+                post("/api/problems/" + UUID.randomUUID() + "/note"),
+                post("/api/internal/sync"), // needs the secret header instead of a token
+                get("/api/internal/sync"),
+                post("/api/internal/other")
+        );
+
+        for (MockHttpServletRequestBuilder request : requests) {
+            mockMvc.perform(request)
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.status").value(401));
+        }
+    }
+
+    private ResultActions register(String name, String email, String password) throws Exception {
+        return postJson("/api/auth/register", Map.of("name", name, "email", email, "password", password));
+    }
+
+    private ResultActions login(String email, String password) throws Exception {
+        return postJson("/api/auth/login", Map.of("email", email, "password", password));
+    }
+
+    private ResultActions postJson(String url, Map<String, String> body) throws Exception {
+        return mockMvc.perform(post(url)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
+    }
+
+    private JsonNode readJson(ResultActions result) throws Exception {
+        return objectMapper.readTree(result.andReturn().getResponse().getContentAsString());
     }
 }

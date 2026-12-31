@@ -4,6 +4,7 @@ import com.notepersona.entity.User;
 
 import java.util.UUID;
 
+/** The logged-in user, as we send it to the frontend. It never has the password. */
 public record UserDto(
     UUID id,
     String name,

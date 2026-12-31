@@ -14,6 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.Collections;
 
+/** Runs before every request. If the request has a valid JWT token, the user is logged in. */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 

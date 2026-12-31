@@ -21,6 +21,10 @@ spring:
   sql:
     init:
       mode: never
+  http:
+    client:
+      connect-timeout: 10s
+      read-timeout: 90s
   servlet:
     multipart:
       max-file-size: 5MB
@@ -29,8 +33,13 @@ spring:
 app:
   gemini:
     api-key: ${GEMINI_API_KEY:}
-    model: ${GEMINI_MODEL:gemini-2.5-flash}
+    model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
     base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com}
+  platforms:
+    sync-enabled: ${PLATFORM_SYNC_ENABLED:true}
+    sync-interval: ${PLATFORM_SYNC_INTERVAL:1h}
+    sync-secret: ${SYNC_SECRET:}
+    pause-between-accounts: 2s
   jwt:
     secret: ${JWT_SECRET:notepersona-dev-secret-key-change-me-in-production-32bytes}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}

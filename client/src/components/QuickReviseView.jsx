@@ -1,14 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  AlertTriangle,
   Calendar,
   CheckCircle2,
-  Code2,
-  Compass,
   Eye,
-  Gauge,
-  GitBranch,
-  Lightbulb,
   Loader2,
   RefreshCw,
   SkipForward,
@@ -16,33 +10,14 @@ import {
   Tag,
   Zap,
 } from 'lucide-react';
-import {
-  SUBJECTS,
-  TIME_WINDOWS,
-  getSubjectCardLabels,
-  shouldShowComplexity,
-} from '../constants/options';
+import { CATEGORIES, TIME_WINDOWS } from '../constants/options';
 import { fetchRevisionDeck, markNoteRevised } from '../services/api';
-
-const FILTER_SUBJECTS = ['All', ...SUBJECTS.map((s) => s.id)];
-
-function cleanBulletText(text) {
-  if (typeof text !== 'string') return '';
-  return text.replace(/^\s*(?:[-*•]+)\s+/, '').trim();
-}
-
-function formatMultilineText(text) {
-  if (typeof text !== 'string') return '';
-  return text
-    .replace(/\r\n/g, '\n')
-    .replace(/\s+-\s+(?=[A-Z0-9`(*\[])/g, '\n• ')
-    .replace(/^\s*[-*]\s+/gm, '• ')
-    .trim();
-}
+import NoteBody from './NoteBody';
 
 export default function QuickReviseView({ initialPreset, onSwitchToGenerate }) {
-  const [subject, setSubject] = useState(initialPreset?.subject ?? 'All');
+  const [category, setCategory] = useState(initialPreset?.category ?? '');
   const [days, setDays] = useState(initialPreset?.days ?? null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [queue, setQueue] = useState([]);
   const [initialTotal, setInitialTotal] = useState(0);
   const [revisedCount, setRevisedCount] = useState(0);
@@ -53,35 +28,38 @@ export default function QuickReviseView({ initialPreset, onSwitchToGenerate }) {
 
   useEffect(() => {
     if (!initialPreset) return;
-    setSubject(initialPreset.subject ?? 'All');
+    setCategory(initialPreset.category ?? '');
     setDays(initialPreset.days ?? null);
   }, [initialPreset]);
 
-  const loadDeck = useCallback(async (selectedSubject, selectedDays) => {
+  // Loads a new deck when a filter changes or the user asks for a new deck
+  useEffect(() => {
+    let active = true; // becomes false if a filter changes before the answer arrives
     setLoading(true);
     setError('');
     setRevealed(false);
     setRevisedCount(0);
 
-    try {
-      const data = await fetchRevisionDeck({
-        limit: selectedDays ? 50 : 5,
-        subject: selectedSubject,
-        days: selectedDays,
+    fetchRevisionDeck({ limit: category || days ? 50 : 5, category, days })
+      .then((data) => {
+        if (!active) return;
+        const deckNotes = data.notes || [];
+        setQueue(deckNotes);
+        setInitialTotal(deckNotes.length);
+      })
+      .catch((err) => {
+        if (active) setError(err.message || 'Failed to load revision deck.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
-      const deckNotes = data.notes || [];
-      setQueue(deckNotes);
-      setInitialTotal(deckNotes.length);
-    } catch (err) {
-      setError(err.message || 'Failed to load revision deck.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
-  useEffect(() => {
-    loadDeck(subject, days);
-  }, [subject, days, loadDeck]);
+    return () => {
+      active = false;
+    };
+  }, [category, days, reloadKey]);
+
+  const loadNewDeck = () => setReloadKey((key) => key + 1);
 
   const currentCard = queue[0] || null;
 
@@ -132,71 +110,63 @@ export default function QuickReviseView({ initialPreset, onSwitchToGenerate }) {
   const progressPercent =
     initialTotal > 0 ? Math.min(100, Math.round((revisedCount / initialTotal) * 100)) : 0;
   const activeWindow = TIME_WINDOWS.find((w) => w.id === days) || TIME_WINDOWS[0];
-  const cardLabels = getSubjectCardLabels(currentCard?.subject);
-  const showCardComplexity = shouldShowComplexity(
-    currentCard?.subject,
-    currentCard?.generated_json?.time_space_complexity
-  );
+  const notesName = category ? `${category} notes` : 'notes';
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-5">
       {/* Top Filter & Progress Bar */}
       <div className="flex flex-col gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs dark:border-[#1E293B] dark:bg-[#111827]">
+        {/* Time-Window Filter Pills + Category + Refresh */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            {FILTER_SUBJECTS.map((subj) => {
-              const active = subject === subj;
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] dark:text-[#94A3B8]">
+              <Calendar className="h-3.5 w-3.5 text-[#0F766E] dark:text-[#14B8A6]" />
+              Practiced:
+            </span>
+            {TIME_WINDOWS.map((win) => {
+              const active = days === win.id;
               return (
                 <button
-                  key={subj}
+                  key={String(win.id)}
                   type="button"
-                  onClick={() => setSubject(subj)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  onClick={() => setDays(win.id)}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${
                     active
-                      ? 'bg-[#0F766E] text-white shadow-xs dark:bg-[#14B8A6] dark:text-[#0B1120]'
+                      ? 'border border-[#0F766E] bg-teal-50 font-semibold text-[#0F766E] dark:border-[#14B8A6] dark:bg-teal-950/60 dark:text-[#14B8A6]'
                       : 'border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-slate-300 hover:text-[#0F172A] dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#94A3B8] dark:hover:border-slate-700 dark:hover:text-[#F1F5F9]'
                   }`}
                 >
-                  {subj}
+                  {win.label}
                 </button>
               );
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => loadDeck(subject, days)}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs font-medium text-[#0F172A] transition hover:border-[#0F766E]/50 disabled:opacity-50 dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F1F5F9] dark:hover:border-[#14B8A6]/50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh Deck
-          </button>
-        </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs font-medium text-[#0F172A] focus:border-[#0F766E] focus:outline-none dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F1F5F9] dark:focus:border-[#14B8A6]"
+            >
+              <option value="">All Categories</option>
+              {CATEGORIES.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
 
-        {/* Time-Window Filter Pills */}
-        <div className="flex flex-wrap items-center gap-2 border-t border-[#E2E8F0] pt-3 dark:border-[#1E293B]">
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] dark:text-[#94A3B8]">
-            <Calendar className="h-3.5 w-3.5 text-[#0F766E] dark:text-[#14B8A6]" />
-            Practiced:
-          </span>
-          {TIME_WINDOWS.map((win) => {
-            const active = days === win.id;
-            return (
-              <button
-                key={String(win.id)}
-                type="button"
-                onClick={() => setDays(win.id)}
-                className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                  active
-                    ? 'border border-[#0F766E] bg-teal-50 font-semibold text-[#0F766E] dark:border-[#14B8A6] dark:bg-teal-950/60 dark:text-[#14B8A6]'
-                    : 'border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-slate-300 hover:text-[#0F172A] dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#94A3B8] dark:hover:border-slate-700 dark:hover:text-[#F1F5F9]'
-                }`}
-              >
-                {win.label}
-              </button>
-            );
-          })}
+            <button
+              type="button"
+              onClick={loadNewDeck}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs font-medium text-[#0F172A] transition hover:border-[#0F766E]/50 disabled:opacity-50 dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F1F5F9] dark:hover:border-[#14B8A6]/50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              Refresh Deck
+            </button>
+          </div>
         </div>
 
         {/* Progress Bar */}
@@ -243,12 +213,12 @@ export default function QuickReviseView({ initialPreset, onSwitchToGenerate }) {
           </div>
           <h2 className="text-base font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
             {days !== null
-              ? `No ${subject !== 'All' ? `${subject} ` : ''}notes saved ${activeWindow.summary}`
-              : `No saved notes to revise${subject !== 'All' ? ` in ${subject}` : ''}`}
+              ? `No ${notesName} saved ${activeWindow.summary}`
+              : `No saved ${notesName} to revise`}
           </h2>
           <p className="max-w-md text-sm text-[#475569] dark:text-[#94A3B8]">
             {days !== null
-              ? `No ${subject !== 'All' ? `${subject} ` : ''}notes saved ${activeWindow.summary}. Try ${days === 7 ? 'Last 30 Days' : 'All Time'} or generate a new note!`
+              ? `No ${notesName} saved ${activeWindow.summary}. Try ${days === 7 ? 'Last 30 Days' : 'All Time'} or generate a new note!`
               : 'Generate and save a few study notes first, then come back here for rapid active-recall revision.'}
           </p>
           <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
@@ -286,7 +256,7 @@ export default function QuickReviseView({ initialPreset, onSwitchToGenerate }) {
           </p>
           <button
             type="button"
-            onClick={() => loadDeck(subject, days)}
+            onClick={loadNewDeck}
             className="mt-2 inline-flex items-center gap-2 rounded-xl bg-[#0F766E] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0D9488] dark:bg-[#14B8A6] dark:text-[#0B1120] dark:hover:bg-teal-400"
           >
             <RefreshCw className="h-4 w-4" />
@@ -300,7 +270,7 @@ export default function QuickReviseView({ initialPreset, onSwitchToGenerate }) {
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-teal-50 px-2.5 py-0.5 font-semibold text-[#0F766E] dark:bg-teal-950/60 dark:text-[#14B8A6]">
-                  {currentCard.subject}
+                  {currentCard.category}
                 </span>
                 <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-[#475569] dark:bg-slate-800 dark:text-[#94A3B8]">
                   {currentCard.style || 'cheat_sheet'}
@@ -361,94 +331,7 @@ export default function QuickReviseView({ initialPreset, onSwitchToGenerate }) {
             </div>
           ) : (
             <div className="mt-2 flex flex-col gap-4 border-t border-[#E2E8F0] pt-5 dark:border-[#1E293B]">
-              {/* Core Intuition / Concept / Definition */}
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 dark:border-[#1E293B] dark:bg-[#0B1120]">
-                <h3 className="mb-1.5 flex items-center gap-2 text-xs font-semibold tracking-wider text-[#0F766E] uppercase dark:text-[#14B8A6]">
-                  <Lightbulb className="h-4 w-4" />
-                  {cardLabels.intuition}
-                </h3>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-[#0F172A] dark:text-[#F1F5F9]">
-                  {formatMultilineText(currentCard.generated_json?.core_intuition)}
-                </p>
-              </div>
-
-              {/* Approach / Formula / Key Differences */}
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 dark:border-[#1E293B] dark:bg-[#0B1120]">
-                <h3 className="mb-1.5 flex items-center gap-2 text-xs font-semibold tracking-wider text-cyan-700 uppercase dark:text-cyan-300">
-                  <Compass className="h-4 w-4" />
-                  {cardLabels.approach}
-                </h3>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-[#0F172A] dark:text-[#F1F5F9]">
-                  {formatMultilineText(
-                    currentCard.generated_json?.key_formula_or_approach
-                  )}
-                </p>
-              </div>
-
-              {/* Edge Cases & Complexity */}
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                <div
-                  className={`rounded-xl border border-amber-500/25 bg-amber-50/70 p-4 dark:bg-amber-950/15 ${
-                    showCardComplexity ? 'md:col-span-2' : 'md:col-span-3'
-                  }`}
-                >
-                  <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-wider text-amber-700 uppercase dark:text-amber-300">
-                    <AlertTriangle className="h-4 w-4" />
-                    {cardLabels.traps}
-                  </h3>
-                  {currentCard.generated_json?.edge_cases_or_traps?.length > 0 ? (
-                    <ul className="list-disc space-y-1 pl-5 text-sm text-amber-950 dark:text-amber-100/90">
-                      {currentCard.generated_json.edge_cases_or_traps.map(
-                        (trap, idx) => (
-                          <li key={idx}>{cleanBulletText(trap)}</li>
-                        )
-                      )}
-                    </ul>
-                  ) : (
-                    <p className="text-sm text-[#475569] dark:text-[#94A3B8]">
-                      None listed.
-                    </p>
-                  )}
-                </div>
-
-                {showCardComplexity && (
-                  <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 dark:border-[#1E293B] dark:bg-[#0B1120]">
-                    <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-wider text-emerald-700 uppercase dark:text-emerald-300">
-                      <Gauge className="h-4 w-4" />
-                      {cardLabels.complexity}
-                    </h3>
-                    <p className="font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-300">
-                      {currentCard.generated_json?.time_space_complexity || 'N/A'}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* Code / Example */}
-              {currentCard.generated_json?.code_or_example && (
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 dark:border-[#1E293B] dark:bg-[#0B1120]">
-                  <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-wider text-emerald-700 uppercase dark:text-emerald-300">
-                    <Code2 className="h-4 w-4" />
-                    {cardLabels.example}
-                  </h3>
-                  <pre className="overflow-x-auto rounded-lg border border-[#E2E8F0] bg-[#0F172A] p-3 font-mono text-xs leading-relaxed text-slate-100 dark:border-[#1E293B] dark:bg-[#0B1120]">
-                    <code>{currentCard.generated_json.code_or_example}</code>
-                  </pre>
-                </div>
-              )}
-
-              {/* Mermaid Flowchart if visual */}
-              {currentCard.generated_json?.mermaid_diagram && (
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 dark:border-[#1E293B] dark:bg-[#0B1120]">
-                  <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-wider text-[#0F766E] uppercase dark:text-[#14B8A6]">
-                    <GitBranch className="h-4 w-4" />
-                    Mermaid Flowchart
-                  </h3>
-                  <pre className="overflow-x-auto rounded-lg border border-[#E2E8F0] bg-[#0F172A] p-3 font-mono text-xs leading-relaxed text-teal-200 dark:border-[#1E293B] dark:bg-[#0B1120]">
-                    <code>{currentCard.generated_json.mermaid_diagram}</code>
-                  </pre>
-                </div>
-              )}
+              <NoteBody note={currentCard.generated_json} />
 
               {/* Completion Controls */}
               <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#E2E8F0] pt-4 dark:border-[#1E293B]">

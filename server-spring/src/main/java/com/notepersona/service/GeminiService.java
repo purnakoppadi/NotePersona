@@ -1,8 +1,11 @@
 package com.notepersona.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.notepersona.config.AppProperties;
+import com.notepersona.config.NoteConstants;
+import com.notepersona.dto.ApproachDto;
 import com.notepersona.dto.GeneratedNoteDto;
 import com.notepersona.exception.ExternalServiceException;
 import org.springframework.http.HttpStatus;
@@ -17,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/** Sends prompts to the Google Gemini API and turns the JSON answers into Java objects. */
 @Service
 public class GeminiService {
 
@@ -39,211 +43,186 @@ public class GeminiService {
                 .build();
     }
 
+    /** Asks Gemini to write one study note. The image is optional, so it can be null. */
     public GeneratedNoteResult generateStructuredNote(
             String rawInput,
-            String subject,
             String style,
             String codingLanguage,
             String customInstructions,
             byte[] imageBytes,
             String imageMimeType
     ) {
-        return generateStructuredNote(
-                rawInput,
-                subject,
-                style,
-                codingLanguage,
-                null,
-                customInstructions,
-                imageBytes,
-                imageMimeType
-        );
-    }
-
-    public GeneratedNoteResult generateStructuredNote(
-            String rawInput,
-            String subject,
-            String style,
-            String codingLanguage,
-            String topic,
-            String customInstructions,
-            byte[] imageBytes,
-            String imageMimeType
-    ) {
-        boolean hasMedia = imageBytes != null && imageBytes.length > 0;
+        boolean hasImage = imageBytes != null && imageBytes.length > 0;
         PromptBuilder.PromptPair prompt = promptBuilder.buildNotePrompt(
-                rawInput,
-                subject,
-                style,
-                codingLanguage,
-                topic,
-                customInstructions,
-                hasMedia
-        );
+                rawInput, style, codingLanguage, customInstructions, hasImage);
 
         List<Map<String, Object>> parts = new ArrayList<>();
-        if (hasMedia) {
-            parts.add(Map.of(
-                    "inlineData",
-                    Map.of(
-                            "mimeType", imageMimeType,
-                            "data", Base64.getEncoder().encodeToString(imageBytes)
-                    )
-            ));
+        if (hasImage) {
+            String base64Image = Base64.getEncoder().encodeToString(imageBytes);
+            parts.add(Map.of("inlineData", Map.of("mimeType", imageMimeType, "data", base64Image)));
         }
         parts.add(Map.of("text", prompt.userPrompt()));
 
-        Map<String, Object> requestBody = new LinkedHashMap<>();
-        requestBody.put("systemInstruction", Map.of(
-                "parts", List.of(Map.of("text", prompt.systemInstruction()))
-        ));
-        requestBody.put("contents", List.of(Map.of(
-                "role", "user",
-                "parts", parts
-        )));
-        requestBody.put("generationConfig", Map.of(
-                "temperature", 0.3,
-                "responseMimeType", "application/json",
-                "responseSchema", buildNoteResponseSchema()
-        ));
-
-        String rawText = callGemini(requestBody);
-        GeneratedNoteDto parsed = parseGeneratedNote(rawText, subject, style);
-        return new GeneratedNoteResult(getModelName(), parsed);
+        String answer = callGemini(buildRequestBody(prompt.systemInstruction(), parts, buildNoteSchema()));
+        return new GeneratedNoteResult(getModelName(), parseGeneratedNote(answer, style));
     }
 
-    public StyleCloneResult cloneStyleFromSample(String subject, String sampleNote) {
-        PromptBuilder.PromptPair prompt = promptBuilder.buildStyleClonePrompt(subject, sampleNote);
+    /** Asks Gemini to describe the writing style of a sample note. */
+    public StyleCloneResult cloneStyleFromSample(String sampleNote) {
+        PromptBuilder.PromptPair prompt = promptBuilder.buildStyleClonePrompt(sampleNote);
 
+        List<Map<String, Object>> parts = new ArrayList<>();
+        parts.add(Map.of("text", prompt.userPrompt()));
+
+        String answer = callGemini(buildRequestBody(prompt.systemInstruction(), parts, buildStyleCloneSchema()));
+        return new StyleCloneResult(getModelName(), parseCustomInstructions(answer));
+    }
+
+    /** Builds the JSON body that the Gemini API expects. */
+    private Map<String, Object> buildRequestBody(
+            String systemInstruction,
+            List<Map<String, Object>> parts,
+            Map<String, Object> answerSchema
+    ) {
         Map<String, Object> requestBody = new LinkedHashMap<>();
-        requestBody.put("systemInstruction", Map.of(
-                "parts", List.of(Map.of("text", prompt.systemInstruction()))
-        ));
-        requestBody.put("contents", List.of(Map.of(
-                "role", "user",
-                "parts", List.of(Map.of("text", prompt.userPrompt()))
-        )));
+        requestBody.put("systemInstruction", Map.of("parts", List.of(Map.of("text", systemInstruction))));
+        requestBody.put("contents", List.of(Map.of("role", "user", "parts", parts)));
         requestBody.put("generationConfig", Map.of(
                 "temperature", 0.3,
                 "responseMimeType", "application/json",
-                "responseSchema", buildStyleCloneSchema()
+                "responseSchema", answerSchema
         ));
+        return requestBody;
+    }
 
-        String rawText = callGemini(requestBody);
-        String cleaned = stripCodeFences(rawText);
-
-        try {
-            JsonNode node = objectMapper.readTree(cleaned);
-            String instructions = node.path("custom_instructions").asText("").trim();
-            if (instructions.isEmpty()) {
-                throw new ExternalServiceException(
-                        HttpStatus.BAD_GATEWAY,
-                        "Gemini returned empty style instructions."
-                );
-            }
-            return new StyleCloneResult(getModelName(), instructions);
-        } catch (ExternalServiceException ex) {
-            throw ex;
-        } catch (Exception ex) {
+    /** Sends the request and returns the answer text. Every problem becomes an ExternalServiceException. */
+    private String callGemini(Map<String, Object> requestBody) {
+        if (!properties.getGemini().isConfigured()) {
             throw new ExternalServiceException(
-                    HttpStatus.BAD_GATEWAY,
-                    "Failed to parse style clone JSON from Gemini response."
-            );
+                    HttpStatus.SERVICE_UNAVAILABLE, "GEMINI_API_KEY is not configured on the server.");
         }
+
+        String responseBody;
+        try {
+            responseBody = sendRequest(requestBody);
+        } catch (RestClientResponseException ex) {
+            // 429 (too many requests) and 503 (Gemini is busy) are passed on, so we know we can try again later
+            int code = ex.getStatusCode().value();
+            HttpStatus status = (code == 429 || code == 503) ? HttpStatus.valueOf(code) : HttpStatus.BAD_GATEWAY;
+            throw new ExternalServiceException(status, "Gemini API request failed (" + code + ").");
+        } catch (Exception ex) {
+            // No answer at all, for example a timeout
+            throw new ExternalServiceException(
+                    HttpStatus.BAD_GATEWAY, "Gemini API request failed: " + ex.getMessage());
+        }
+        return readAnswerText(responseBody);
     }
 
-    public GeneratedNoteDto parseGeneratedNote(String rawText, String subject, String style) {
-        String candidate = stripCodeFences(rawText);
-        if (candidate.isEmpty()) {
+    private String sendRequest(Map<String, Object> requestBody) {
+        return restClient.post()
+                .uri("/v1beta/models/{model}:generateContent", getModelName())
+                .header("x-goog-api-key", properties.getGemini().getApiKey().trim())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(requestBody)
+                .retrieve()
+                .body(String.class);
+    }
+
+    /** The answer text is inside the response at candidates[0].content.parts[0].text. */
+    private String readAnswerText(String responseBody) {
+        if (responseBody == null || responseBody.isBlank()) {
             throw new ExternalServiceException(HttpStatus.BAD_GATEWAY, "Gemini returned an empty response.");
         }
 
+        String text;
         try {
-            GeneratedNoteDto dto = objectMapper.readValue(candidate, GeneratedNoteDto.class);
-            String title = (dto.title() == null || dto.title().isBlank()) ? "Untitled Study Note" : dto.title();
-            String pattern = (dto.patternOrTopic() == null || dto.patternOrTopic().isBlank())
-                    ? subject
-                    : dto.patternOrTopic();
-            String intuition = dto.coreIntuition() != null ? dto.coreIntuition() : "";
-            String formula = dto.keyFormulaOrApproach() != null ? dto.keyFormulaOrApproach() : "";
-            List<String> traps = dto.edgeCasesOrTraps() != null ? dto.edgeCasesOrTraps() : List.of();
-            String complexity = (dto.timeSpaceComplexity() == null || dto.timeSpaceComplexity().isBlank())
-                    ? "N/A"
-                    : dto.timeSpaceComplexity();
-            String code = dto.codeOrExample() != null ? dto.codeOrExample() : "";
-            String mermaid = "visual".equals(style) && dto.mermaidDiagram() != null ? dto.mermaidDiagram() : "";
-            List<String> tags = dto.tags() != null ? dto.tags() : List.of();
-
-            return new GeneratedNoteDto(
-                    title,
-                    pattern,
-                    intuition,
-                    formula,
-                    traps,
-                    complexity,
-                    code,
-                    mermaid,
-                    tags
-            );
-        } catch (Exception ex) {
+            JsonNode root = objectMapper.readTree(responseBody);
+            JsonNode firstPart = root.path("candidates").path(0).path("content").path("parts").path(0);
+            text = firstPart.path("text").asText("");
+        } catch (JsonProcessingException ex) {
             throw new ExternalServiceException(
-                    HttpStatus.BAD_GATEWAY,
-                    "Failed to parse structured JSON from Gemini response."
-            );
+                    HttpStatus.BAD_GATEWAY, "Gemini API request failed: " + ex.getMessage());
         }
+
+        if (text.isBlank()) {
+            throw new ExternalServiceException(HttpStatus.BAD_GATEWAY, "Gemini returned no text candidate.");
+        }
+        return text;
     }
 
-    private String callGemini(Map<String, Object> requestBody) {
-        String apiKey = properties.getGemini().getApiKey();
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new ExternalServiceException(
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    "GEMINI_API_KEY is not configured on the server."
-            );
+    private GeneratedNoteDto parseGeneratedNote(String answer, String style) {
+        String json = stripCodeFences(answer);
+        if (json.isEmpty()) {
+            throw new ExternalServiceException(HttpStatus.BAD_GATEWAY, "Gemini returned an empty response.");
         }
 
-        String model = getModelName();
+        GeneratedNoteDto note;
         try {
-            String responseBody = restClient.post()
-                    .uri("/v1beta/models/{model}:generateContent", model)
-                    .header("x-goog-api-key", apiKey.trim())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(requestBody)
-                    .retrieve()
-                    .body(String.class);
-
-            if (responseBody == null || responseBody.isBlank()) {
-                throw new ExternalServiceException(HttpStatus.BAD_GATEWAY, "Gemini returned an empty response.");
-            }
-
-            JsonNode root = objectMapper.readTree(responseBody);
-            JsonNode textNode = root.path("candidates").path(0).path("content").path("parts").path(0).path("text");
-            String text = textNode.asText("");
-            if (text.isBlank()) {
-                throw new ExternalServiceException(HttpStatus.BAD_GATEWAY, "Gemini returned no text candidate.");
-            }
-            return text;
-        } catch (RestClientResponseException ex) {
-            HttpStatus status = ex.getStatusCode().value() == 429
-                    ? HttpStatus.TOO_MANY_REQUESTS
-                    : HttpStatus.BAD_GATEWAY;
+            note = objectMapper.readValue(json, GeneratedNoteDto.class);
+        } catch (JsonProcessingException ex) {
             throw new ExternalServiceException(
-                    status,
-                    "Gemini API request failed (" + ex.getStatusCode().value() + ")."
-            );
-        } catch (ExternalServiceException ex) {
-            throw ex;
-        } catch (Exception ex) {
+                    HttpStatus.BAD_GATEWAY, "Failed to parse structured JSON from Gemini response.");
+        }
+
+        // A half note is an error, so it can never be shown or saved
+        if (note == null || !note.hasRequiredCode()) {
             throw new ExternalServiceException(
                     HttpStatus.BAD_GATEWAY,
-                    "Gemini API request failed: " + ex.getMessage()
-            );
+                    "Gemini returned a note without the brute force or optimal code. Please try again.");
         }
+        return fillMissingFields(note, style);
+    }
+
+    /** Gemini can leave fields empty, so every field gets a safe value. Only the visual style keeps the diagram. */
+    private GeneratedNoteDto fillMissingFields(GeneratedNoteDto note, String style) {
+        String diagram = "visual".equals(style) ? textOrDefault(note.mermaidDiagram(), "") : "";
+        ApproachDto betterApproach = ApproachDto.hasCode(note.betterApproach()) ? note.betterApproach() : null;
+
+        return new GeneratedNoteDto(
+                textOrDefault(note.title(), "Untitled Study Note"),
+                NoteConstants.categoryOrOthers(note.category()),
+                textOrDefault(note.patternOrTopic(), NoteConstants.SUBJECT),
+                textOrDefault(note.problemSummary(), ""),
+                textOrDefault(note.coreIntuition(), ""),
+                note.bruteForce(),
+                betterApproach,
+                note.optimal(),
+                textOrDefault(note.dryRun(), ""),
+                listOrEmpty(note.edgeCasesOrTraps()),
+                listOrEmpty(note.keyTakeaways()),
+                diagram,
+                listOrEmpty(note.tags()),
+                null, null, null // the old fields are not used by new notes
+        );
+    }
+
+    private String textOrDefault(String text, String defaultText) {
+        return (text == null || text.isBlank()) ? defaultText : text;
+    }
+
+    private List<String> listOrEmpty(List<String> list) {
+        return (list == null) ? List.of() : list;
+    }
+
+    private String parseCustomInstructions(String answer) {
+        String instructions;
+        try {
+            JsonNode json = objectMapper.readTree(stripCodeFences(answer));
+            instructions = json.path("custom_instructions").asText("").trim();
+        } catch (JsonProcessingException ex) {
+            throw new ExternalServiceException(
+                    HttpStatus.BAD_GATEWAY, "Failed to parse style clone JSON from Gemini response.");
+        }
+
+        if (instructions.isEmpty()) {
+            throw new ExternalServiceException(HttpStatus.BAD_GATEWAY, "Gemini returned empty style instructions.");
+        }
+        return instructions;
     }
 
     private String getModelName() {
         String model = properties.getGemini().getModel();
-        return (model == null || model.isBlank()) ? "gemini-2.5-flash" : model.trim();
+        return (model == null || model.isBlank()) ? AppProperties.Gemini.DEFAULT_MODEL : model.trim();
     }
 
     private String stripCodeFences(String rawText) {
@@ -256,59 +235,81 @@ public class GeminiService {
         return trimmed.trim();
     }
 
-    private Map<String, Object> buildNoteResponseSchema() {
-        Map<String, Object> propertiesMap = new LinkedHashMap<>();
-        propertiesMap.put("title", Map.of("type", "STRING", "description", "Short descriptive title."));
-        propertiesMap.put("pattern_or_topic", Map.of("type", "STRING", "description", "e.g., Sliding Window / Permutations / Deadlocks."));
-        propertiesMap.put("core_intuition", Map.of("type", "STRING", "description", "1-3 crisp lines tailored to the selected style."));
-        propertiesMap.put("key_formula_or_approach", Map.of("type", "STRING", "description", "Core formula, shortcut trick, or step-by-step logic."));
-        propertiesMap.put("edge_cases_or_traps", Map.of(
-                "type", "ARRAY",
-                "items", Map.of("type", "STRING"),
-                "description", "Common edge cases, pitfalls, or exam traps."
-        ));
-        propertiesMap.put("time_space_complexity", Map.of("type", "STRING", "description", "e.g., O(N) time, O(1) space (or \"N/A\" for Aptitude)."));
-        propertiesMap.put("code_or_example", Map.of("type", "STRING", "description", "Properly indented multi-line code snippet (with \\n newlines) OR 1 solved aptitude example."));
-        propertiesMap.put("mermaid_diagram", Map.of("type", "STRING", "description", "Valid Mermaid.js flowchart string if style is \"visual\", otherwise empty string."));
-        propertiesMap.put("tags", Map.of(
-                "type", "ARRAY",
-                "items", Map.of("type", "STRING"),
-                "description", "Short lowercase topic tags."
-        ));
+    /**
+     * Tells Gemini which JSON fields a note must have. Gemini writes them in this order,
+     * so the optimal solution comes before the dry run and the category, which depend on it.
+     */
+    private Map<String, Object> buildNoteSchema() {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("title", textField("Short descriptive title."));
+        fields.put("pattern_or_topic", textField("e.g., Monotonic Stack / Two Pointers / Binary Search."));
+        fields.put("problem_summary", textField("What is given and what to return, in simple sentences."));
+        fields.put("core_intuition", textField("1-3 crisp lines tailored to the selected style."));
+        fields.put("brute_force", approachField("The simplest correct solution and why it is slow.", false));
+        fields.put("better_approach", approachField("A useful solution in between, or null.", true));
+        fields.put("optimal", approachField("The best solution and why it works.", false));
+        fields.put("dry_run", textField("Trace of the optimal code on a small example, one step per line."));
+        fields.put("edge_cases_or_traps", listField("Common edge cases, pitfalls, or interview traps."));
+        fields.put("key_takeaways", listField("Short points to remember."));
+        fields.put("category", categoryField());
+        fields.put("mermaid_diagram", textField(
+                "Valid Mermaid.js flowchart string if style is \"visual\", otherwise empty string."));
+        fields.put("tags", listField("Short lowercase tags for the other topics."));
+        return objectSchema(fields);
+    }
 
+    /** The fields of ApproachDto. */
+    private Map<String, Object> approachField(String description, boolean canBeNull) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("name", textField("Short name, e.g., Two nested loops."));
+        fields.put("idea", textField("The idea in 1-2 simple sentences."));
+        fields.put("steps", listField("The steps of the algorithm in the right order."));
+        fields.put("code", textField("Complete, properly indented multi-line code (with \\n newlines)."));
+        fields.put("time_complexity", textField("Only the Big-O, e.g., O(N)."));
+        fields.put("space_complexity", textField("Only the Big-O, e.g., O(1)."));
+        fields.put("explanation", textField("The reason for both complexities, and why it is slow or why it works."));
+
+        Map<String, Object> schema = new LinkedHashMap<>(objectSchema(fields));
+        schema.put("description", description);
+        schema.put("nullable", canBeNull);
+        return schema;
+    }
+
+    /** Gemini can only answer with one of our categories. */
+    private Map<String, Object> categoryField() {
         return Map.of(
-                "type", "OBJECT",
-                "properties", propertiesMap,
-                "required", List.of(
-                        "title",
-                        "pattern_or_topic",
-                        "core_intuition",
-                        "key_formula_or_approach",
-                        "edge_cases_or_traps",
-                        "time_space_complexity",
-                        "code_or_example",
-                        "mermaid_diagram",
-                        "tags"
-                )
+                "type", "STRING",
+                "enum", NoteConstants.CATEGORIES,
+                "description", "The main technique or data structure used in the optimal solution."
         );
     }
 
     private Map<String, Object> buildStyleCloneSchema() {
-        return Map.of(
-                "type", "OBJECT",
-                "properties", Map.of(
-                        "custom_instructions", Map.of(
-                                "type", "STRING",
-                                "description", "2 to 4 crisp, actionable lines describing the user's formatting, tone, and structure style."
-                        )
-                ),
-                "required", List.of("custom_instructions")
-        );
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("custom_instructions", textField(
+                "2 to 4 crisp, actionable lines describing the user's formatting, tone, and structure style."));
+        return objectSchema(fields);
     }
 
+    /** Every field is required, and Gemini must write the fields in the same order as here. */
+    private Map<String, Object> objectSchema(Map<String, Object> fields) {
+        List<String> names = new ArrayList<>(fields.keySet());
+        return Map.of("type", "OBJECT", "properties", fields, "required", names, "propertyOrdering", names);
+    }
+
+    private Map<String, Object> textField(String description) {
+        return Map.of("type", "STRING", "description", description);
+    }
+
+    private Map<String, Object> listField(String description) {
+        return Map.of("type", "ARRAY", "items", Map.of("type", "STRING"), "description", description);
+    }
+
+    /** A generated note and the Gemini model that wrote it. */
     public record GeneratedNoteResult(String model, GeneratedNoteDto note) {
     }
 
+    /** The style rules found in a sample note and the Gemini model that wrote them. */
     public record StyleCloneResult(String model, String customInstructions) {
     }
 }

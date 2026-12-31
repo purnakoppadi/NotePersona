@@ -1,0 +1,30 @@
+# The free Render server sleeps when nobody uses it, and then its own scheduler stops.
+# This job wakes it up every hour and starts the sync.
+name: Hourly sync
+
+on:
+  schedule:
+    - cron: '17 * * * *' # every hour at minute 17
+  workflow_dispatch: # allows a manual run in the "Actions" tab
+
+permissions: {} # this job does not need access to the repository
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Start the sync
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
+        run: |
+          if [ -z "$BACKEND_URL" ] || [ -z "$SYNC_SECRET" ]; then
+            echo "Add the secrets BACKEND_URL and SYNC_SECRET in the settings of this repository."
+            exit 1
+          fi
+          # The server can need 1 minute to wake up, so wait up to 120 seconds and try 3 more times
+          curl --fail --silent --show-error --max-time 120 --retry 3 --retry-delay 10 --retry-all-errors \
+            --request POST --data '' --header "X-Sync-Secret: $SYNC_SECRET" --output /dev/null \
+            "${BACKEND_URL%/}/api/internal/sync"
+          echo "The sync was started."

@@ -127,14 +127,25 @@ export function cloneStyle(payload) {
   });
 }
 
-export function fetchNotes({ subject, tag, search, days } = {}) {
+export function fetchNotes({ category, tag, search, days } = {}) {
   const params = new URLSearchParams();
-  if (subject && subject !== 'All') params.set('subject', subject);
+  if (category) params.set('category', category);
   if (tag) params.set('tag', tag);
   if (search && search.trim()) params.set('search', search.trim());
   if (days) params.set('days', String(days));
   const qs = params.toString();
   return request(`/api/notes${qs ? `?${qs}` : ''}`);
+}
+
+export function fetchCategories({ days } = {}) {
+  return request(`/api/notes/categories${days ? `?days=${days}` : ''}`);
+}
+
+export function updateNoteCategory(id, category) {
+  return request(`/api/notes/${id}/category`, {
+    method: 'PATCH',
+    body: JSON.stringify({ category }),
+  });
 }
 
 export function saveNote(payload) {
@@ -157,10 +168,10 @@ export function regenerateNote(id, payload) {
   });
 }
 
-export function fetchRevisionDeck({ limit = 5, subject, days } = {}) {
+export function fetchRevisionDeck({ limit = 5, category, days } = {}) {
   const params = new URLSearchParams();
   if (limit) params.set('limit', String(limit));
-  if (subject && subject !== 'All') params.set('subject', subject);
+  if (category) params.set('category', category);
   if (days) params.set('days', String(days));
   const qs = params.toString();
   return request(`/api/notes/revision-deck${qs ? `?${qs}` : ''}`);
@@ -169,5 +180,39 @@ export function fetchRevisionDeck({ limit = 5, subject, days } = {}) {
 export function markNoteRevised(id) {
   return request(`/api/notes/${id}/revise`, {
     method: 'PATCH',
+  });
+}
+
+export function fetchPlatforms() {
+  return request('/api/platforms');
+}
+
+// The profile is a username or a profile link
+export function connectPlatform(platform, profile) {
+  return request('/api/platforms', {
+    method: 'POST',
+    body: JSON.stringify({ platform, profile }),
+  });
+}
+
+export function removePlatform(id) {
+  return request(`/api/platforms/${id}`, {
+    method: 'DELETE',
+  });
+}
+
+export function syncPlatforms() {
+  return request('/api/platforms/sync', {
+    method: 'POST',
+  });
+}
+
+export function fetchProblems() {
+  return request('/api/problems');
+}
+
+export function requestProblemNote(id) {
+  return request(`/api/problems/${id}/note`, {
+    method: 'POST',
   });
 }

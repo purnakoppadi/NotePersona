@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/** Catches all exceptions and sends them to the frontend in one JSON format. */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 

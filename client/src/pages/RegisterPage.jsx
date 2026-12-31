@@ -84,7 +84,7 @@ export default function RegisterPage() {
           <div className="mb-6">
             <h1 className="text-xl font-bold tracking-tight">Create your account</h1>
             <p className="mt-1 text-sm text-[#475569] dark:text-[#94A3B8]">
-              Start building your personalized DSA, Aptitude, and Core CS revision deck.
+              Start building your personalized DSA revision deck.
             </p>
           </div>
 

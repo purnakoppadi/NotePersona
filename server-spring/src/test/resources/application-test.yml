@@ -17,8 +17,13 @@ spring:
 app:
   gemini:
     api-key: test-gemini-key
-    model: gemini-2.5-flash
+    model: gemini-3.5-flash-lite
     base-url: https://generativelanguage.googleapis.com
+  platforms:
+    sync-enabled: false
+    sync-interval: 1h
+    sync-secret: test-sync-secret
+    pause-between-accounts: 0s
   jwt:
     secret: test-jwt-secret-key-for-unit-and-integration-tests-32bytes
     expiration-ms: 86400000

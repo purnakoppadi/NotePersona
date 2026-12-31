@@ -2,6 +2,7 @@ package com.notepersona.exception;
 
 import org.springframework.http.HttpStatus;
 
+/** Parent of all our exceptions. It holds the HTTP status that we send back. */
 public class ApiException extends RuntimeException {
 
     private final HttpStatus status;
