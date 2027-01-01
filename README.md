@@ -82,12 +82,12 @@ Also used: Spring Data JPA, jsoup (reads the HTML of the platforms), shadcn/ui, 
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
   web["React website<br/>on Vercel"] -->|"JSON and JWT"| api["Spring Boot API<br/>on Render"]
   job["GitHub Action<br/>every hour"] -->|"start the sync"| api
   api -->|"users, notes, problems"| db[("PostgreSQL<br/>on Neon")]
+  api -->|"public profiles"| sites["Coding platforms"]
   api -->|"problem text"| ai["Google Gemini"]
-  api -->|"public profiles"| sites["LeetCode, GeeksforGeeks,<br/>CodeChef, HackerRank,<br/>Codeforces"]
 ```
 
 The website talks only to the backend, so the keys for Gemini and the database stay on the server. All addresses of the backend are in [docs/API.md](docs/API.md).
@@ -95,6 +95,7 @@ The website talks only to the backend, so the keys for Gemini and the database s
 ## How an automatic note is made
 
 ```mermaid
+%%{init: {"sequence": {"width": 110, "actorMargin": 25, "diagramMarginX": 10}}}%%
 sequenceDiagram
   participant A as GitHub Action
   participant S as Spring Boot
@@ -102,11 +103,11 @@ sequenceDiagram
   participant G as Gemini
   participant D as PostgreSQL
   A->>S: Start the sync
-  S->>P: Read the newest solved problems
-  S->>D: Save new problems as PENDING
-  Note over S,G: One background thread writes one note at a time
+  S->>P: Read new solved problems
+  S->>D: Save them as PENDING
+  Note over S,G: One background thread, one note at a time
   S->>P: Read the problem text
-  S->>G: Send the problem, style and language
+  S->>G: Send problem, style and language
   G-->>S: Note as JSON
   S->>D: Save the note and set READY
 ```
@@ -171,8 +172,7 @@ Fill in `server-spring/.env`:
 | Variable | Fill in | Value |
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | `jdbc:postgresql://localhost:5432/notepersona` |
-| `DB_USERNAME` | Yes | The user of your PostgreSQL |
-| `DB_PASSWORD` | Yes | The password of this user |
+| `DB_USERNAME`, `DB_PASSWORD` | Yes | The login of your PostgreSQL |
 | `GEMINI_API_KEY` | Yes | Your key from Google AI Studio |
 | `JWT_SECRET` | Yes | A random text with at least 32 characters |
 | `SYNC_SECRET` | No | Only for the hourly job on GitHub |
