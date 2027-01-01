@@ -1,6 +1,189 @@
+/* All colors, fonts and base styles. Change a color here, and it changes on every screen. */
 @import "tailwindcss";
+@import "tw-animate-css";
+
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* Light mode */
+:root {
+  color-scheme: light;
+  --background: #f5f7fa; /* the page */
+  --card: #ffffff; /* cards, menus and windows */
+  --foreground: #111a2e; /* normal text */
+  --muted-foreground: #56627a; /* less important text */
+  --muted: #e9edf3; /* small gray areas, for example labels */
+  --border: #d9dfe8;
+  --overlay: #0b112099; /* the page behind an open window */
+
+  /* Blue: optimal, main button or selected */
+  --primary: #2455e6;
+  --primary-hover: #1b44c2;
+  --primary-foreground: #ffffff; /* text on blue */
+
+  /* Orange: brute force, slow or in progress */
+  --slow: #ff7a45;
+  --slow-text: #b5430f;
+  --slow-foreground: #111a2e; /* text on orange */
+
+  --success: #16743a; /* green, only for success */
+  --error: #c42525; /* red, only for errors */
+  --warning: #f2c037; /* yellow, only for warnings */
+  --warning-text: #7a5500;
+
+  /* Code blocks are dark in both modes */
+  --code: #111a2e;
+  --code-foreground: #dce4f2;
+  --code-keyword: #8daaff;
+  --code-string: #f5cf66;
+  --code-number: #ff9a70;
+  --code-comment: #93a1bd;
+}
+
+/* Dark mode */
+.dark {
+  color-scheme: dark; /* also for scrollbars and select lists */
+
+  --background: #0b1120;
+  --card: #121a2c;
+  --foreground: #e8edf7;
+  --muted-foreground: #a3b0c8;
+  --muted: #1c263b;
+  --border: #26324a;
+
+  --primary: #6c93ff;
+  --primary-hover: #8daaff;
+  --primary-foreground: #0b1120;
+
+  --slow-text: #ff9a70;
+
+  --success: #5fd38a;
+  --error: #ff8a8a;
+  --warning-text: #f5cf66;
+}
+
+/* Gives every variable a class name, for example bg-card or text-primary */
+@theme inline {
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-overlay: var(--overlay);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-slow: var(--slow);
+  --color-slow-text: var(--slow-text);
+  --color-slow-foreground: var(--slow-foreground);
+  --color-success: var(--success);
+  --color-error: var(--error);
+  --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
+  --color-code: var(--code);
+  --color-code-foreground: var(--code-foreground);
+
+  --font-sans: "Instrument Sans", system-ui, sans-serif;
+  --font-heading: "Bricolage Grotesque", "Instrument Sans", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Draws a line of a chart from its start to its end */
+  --animate-draw: draw 0.5s ease-out;
+
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+  }
+
+  /* Code looks exactly as it is typed. Without this, the font joins signs like <= and -> */
+  code,
+  pre,
+  .font-mono {
+    font-variant-ligatures: none;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Edge shows its own eye icon in password fields, but we already have one */
+  input::-ms-reveal {
+    display: none;
+  }
+
+  /* A clear blue frame for everyone who uses the keyboard */
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
+/* The colors of flowcharts. mermaid reads variables with these names. */
+.flowchart {
+  --mermaid-background: var(--card);
+  --mermaid-primaryColor: var(--muted);
+  --mermaid-primaryBorderColor: var(--primary);
+  --mermaid-nodeTextColor: var(--foreground);
+  --mermaid-lineColor: var(--muted-foreground);
+  --mermaid-edgeLabelBackground: var(--card);
+  --mermaid-flowchartEdgeLabelColor: var(--foreground);
+  --mermaid-tertiaryColor: var(--background); /* a group of boxes */
+  --mermaid-tertiaryBorderColor: var(--border);
+  --mermaid-titleColor: var(--foreground);
+}
+
+/* The colors of highlighted code. The class names come from highlight.js. */
+.hljs-keyword,
+.hljs-literal,
+.hljs-built_in,
+.hljs-type {
+  color: var(--code-keyword);
+}
+
+.hljs-string,
+.hljs-char {
+  color: var(--code-string);
+}
+
+.hljs-number {
+  color: var(--code-number);
+}
+
+.hljs-comment {
+  color: var(--code-comment);
+}
 
 html {
   scroll-behavior: smooth;
+}
+
+/* No animations for people who turned them off in their system settings */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,8 +1,11 @@
+// The page to create a new account.
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Loader2, Sparkles } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { ThemeToggle } from '../context/ThemeContext';
+import AuthLayout from '@/components/layout/AuthLayout';
+import Button from '@/components/ui/Button';
+import ErrorMessage from '@/components/ui/ErrorMessage';
+import FormField from '@/components/ui/FormField';
+import { useAuth } from '@/context/AuthContext';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -11,7 +14,6 @@ export default function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [apiError, setApiError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -47,6 +49,9 @@ export default function RegisterPage() {
     return Object.keys(errs).length === 0;
   };
 
+  // The error under a field disappears when the user types again
+  const clearError = (field) => setFieldErrors((prev) => ({ ...prev, [field]: '' }));
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setApiError('');
@@ -54,11 +59,7 @@ export default function RegisterPage() {
 
     setSubmitting(true);
     try {
-      await register({
-        name: name.trim(),
-        email: email.trim(),
-        password,
-      });
+      await register({ name: name.trim(), email: email.trim(), password });
       navigate('/app', { replace: true });
     } catch (err) {
       setApiError(err.message || 'Unable to create account.');
@@ -68,151 +69,60 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0F172A] dark:bg-[#0B1120] dark:text-[#F1F5F9]">
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-5 sm:px-6">
-        <Link to="/" className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F766E] text-white dark:bg-[#14B8A6] dark:text-[#0B1120]">
-            <Sparkles className="h-4 w-4" />
-          </div>
-          <span className="text-base font-bold tracking-tight">NotePersona</span>
+    <AuthLayout title="Create your account" text="It takes one minute. Then connect your username and start solving.">
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+        <FormField
+          id="register-name"
+          label="Full name"
+          autoComplete="name"
+          placeholder="Asha Rao"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            clearError('name');
+          }}
+          error={fieldErrors.name}
+        />
+        <FormField
+          id="register-email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          placeholder="you@example.com"
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            clearError('email');
+          }}
+          error={fieldErrors.email}
+        />
+        <FormField
+          id="register-password"
+          label="Password"
+          type="password"
+          autoComplete="new-password"
+          placeholder="At least 8 characters"
+          value={password}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            clearError('password');
+          }}
+          error={fieldErrors.password}
+        />
+
+        <ErrorMessage>{apiError}</ErrorMessage>
+
+        <Button type="submit" loading={submitting} className="w-full">
+          {submitting ? 'Creating account...' : 'Create account'}
+        </Button>
+      </form>
+
+      <p className="mt-6 text-sm text-muted-foreground">
+        Already have an account?{' '}
+        <Link to="/login" className="font-semibold text-primary underline-offset-4 hover:underline">
+          Log in
         </Link>
-        <ThemeToggle />
-      </header>
-
-      <main className="flex flex-1 items-center justify-center px-4 pb-12">
-        <div className="w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-7 shadow-sm dark:border-[#1E293B] dark:bg-[#111827]">
-          <div className="mb-6">
-            <h1 className="text-xl font-bold tracking-tight">Create your account</h1>
-            <p className="mt-1 text-sm text-[#475569] dark:text-[#94A3B8]">
-              Start building your personalized DSA revision deck.
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} noValidate className="space-y-4">
-            <div>
-              <label
-                htmlFor="register-name"
-                className="mb-1.5 block text-xs font-semibold tracking-wider text-[#475569] uppercase dark:text-[#94A3B8]"
-              >
-                Full Name
-              </label>
-              <input
-                id="register-name"
-                type="text"
-                autoComplete="name"
-                value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: '' }));
-                }}
-                placeholder="Asha Rao"
-                className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder-slate-400 focus:border-[#0F766E] focus:outline-none dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F1F5F9] dark:placeholder-slate-500 dark:focus:border-[#14B8A6]"
-              />
-              {fieldErrors.name && (
-                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-                  {fieldErrors.name}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="register-email"
-                className="mb-1.5 block text-xs font-semibold tracking-wider text-[#475569] uppercase dark:text-[#94A3B8]"
-              >
-                Email
-              </label>
-              <input
-                id="register-email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: '' }));
-                }}
-                placeholder="you@example.com"
-                className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder-slate-400 focus:border-[#0F766E] focus:outline-none dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F1F5F9] dark:placeholder-slate-500 dark:focus:border-[#14B8A6]"
-              />
-              {fieldErrors.email && (
-                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-                  {fieldErrors.email}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="register-password"
-                className="mb-1.5 block text-xs font-semibold tracking-wider text-[#475569] uppercase dark:text-[#94A3B8]"
-              >
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  id="register-password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: '' }));
-                  }}
-                  placeholder="Minimum 8 characters"
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-2.5 pr-10 pl-3.5 text-sm text-[#0F172A] placeholder-slate-400 focus:border-[#0F766E] focus:outline-none dark:border-[#1E293B] dark:bg-[#0B1120] dark:text-[#F1F5F9] dark:placeholder-slate-500 dark:focus:border-[#14B8A6]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute top-1/2 right-3 -translate-y-1/2 text-[#475569] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9]"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              {fieldErrors.password && (
-                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-                  {fieldErrors.password}
-                </p>
-              )}
-            </div>
-
-            {apiError && (
-              <div
-                role="alert"
-                className="rounded-xl border border-rose-500/30 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700 dark:bg-rose-950/30 dark:text-rose-300"
-              >
-                {apiError}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0D9488] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#14B8A6] dark:text-[#0B1120] dark:hover:bg-teal-400"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Creating account...
-                </>
-              ) : (
-                'Create Account'
-              )}
-            </button>
-          </form>
-
-          <p className="mt-6 text-center text-xs text-[#475569] dark:text-[#94A3B8]">
-            Already have an account?{' '}
-            <Link
-              to="/login"
-              className="font-semibold text-[#0F766E] hover:underline dark:text-[#14B8A6]"
-            >
-              Log in
-            </Link>
-          </p>
-        </div>
-      </main>
-    </div>
+      </p>
+    </AuthLayout>
   );
 }

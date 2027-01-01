@@ -1,9 +1,16 @@
 <!doctype html>
+<!-- The one HTML page of the app. React shows everything inside the div "root". -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NotePersona — Personalized DSA Study Notes</title>
+    <title>NotePersona: notes for every DSA problem you solve</title>
+    <meta
+      name="description"
+      content="Solve a problem on LeetCode, CodeChef or GeeksforGeeks. NotePersona writes the brute force, the optimal solution and the dry run for you."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Sets dark mode before the first paint, so the page does not flash white -->
     <script>
       try {
         if (localStorage.getItem('notepersona_theme') === 'dark') {
@@ -12,7 +19,7 @@
       } catch (e) {}
     </script>
   </head>
-  <body class="bg-[#F8FAFC] text-[#0F172A] antialiased transition-colors duration-150 dark:bg-[#0B1120] dark:text-[#F1F5F9]">
+  <body class="antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

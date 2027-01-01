@@ -40,7 +40,7 @@
 - **Automatic Notes from Coding Platforms:** Type your username or paste your public profile link for LeetCode, GeeksforGeeks, CodeChef, HackerRank, or Codeforces. The app looks for newly solved problems every hour and writes their notes in the background, starting with the problems of the day you connect. It only reads public data and never asks for a password.
 - **Style Profiles & Style Cloning:** Save default coding language and learning style (`Cheat Sheet`, `Visual Trace`, `Exam Traps`, `Beginner`), or paste one of your own past notes to extract reusable custom instructions automatically.
 - **Time-Window Practice & Revision Filters:** Filter your folders and notes and launch revision decks by the day a problem was solved for **All Time**, **Last 7 Days**, **Last 30 Days**, or **Last 60 Days** with one click (*Revise This Set* uses the selected category and days).
-- **5-Minute Quick Revise:** Spaced-repetition flashcards prioritized by `last_revised_at ASC NULLS FIRST, created_at ASC`, with `Space` to reveal, `Got It (Mark Revised)`, `Skip for Now`, and a live progress bar.
+- **Quick Revise:** Choose a folder and days, then go through one card at a time. First you see only the problem, so you can think, and `Space` shows the full note. Notes you never revised come first (`last_revised_at ASC NULLS FIRST, created_at ASC`), and a progress bar shows how far you are.
 - **Multi-User Auth & Isolation:** Stateless JWT authentication (`BCrypt` password hashing + `OncePerRequestFilter`) with every profile, note, and revision query strictly scoped to the authenticated user in PostgreSQL.
 - **Editorial Light / Dark Mode:** Clean developer-grade UI with persistent `localStorage` theme preference.
 
@@ -50,7 +50,7 @@
 
 | Layer | Technologies |
 | --- | --- |
-| **Frontend** | React 19, Vite, Tailwind CSS v4, React Router, Mermaid flowcharts, Lucide Icons |
+| **Frontend** | React 19, Vite, Tailwind CSS v4, shadcn/ui (Radix UI), React Router, highlight.js (code colors), Mermaid flowcharts, Lucide Icons |
 | **Backend** | Java 21, Spring Boot 3.5.6, Spring Security, JWT (`jjwt`), Spring Data JPA |
 | **Database** | PostgreSQL (Neon Serverless) |
 | **HTML Parser** | jsoup (reads problem statements and the CodeChef table) |
@@ -74,12 +74,23 @@ NotePersona/
 │   └── hourly-sync.yml             # Wakes up the backend every hour and starts the sync
 ├── client/                         # React + Vite frontend (Vercel)
 │   ├── src/
-│   │   ├── components/             # NoteForm, NotePreview, NoteBody, NotesDashboard, CategoryFolders, QuickReviseView, StyleProfileView, CodingPlatforms, PlatformRow, SolvedProblems
-│   │   ├── constants/              # Styles, languages, categories, time windows, day filters, card labels
-│   │   ├── context/                # AuthContext (JWT session) & ThemeContext (Light/Dark)
-│   │   ├── pages/                  # LandingPage, LoginPage, RegisterPage, AppPage
+│   │   ├── components/
+│   │   │   ├── ui/                 # Common parts: Button, Card, Input, Select, Tabs, Badge, Dialog, Toast, PageHeader, ...
+│   │   │   ├── layout/             # AppLayout, AuthLayout, MainMenu, MobileBar, Logo, ThemeToggle
+│   │   │   ├── landing/            # One file for each section of the start page, and the live demo note
+│   │   │   ├── dashboard/          # Numbers, activity, recent problems, topics and platforms
+│   │   │   ├── generate/           # The form (text, voice, photo, style, language) and the new note
+│   │   │   ├── notes/              # My Notes (filters, folders, list) and the opened note (menu, solution tabs, code box, flowchart)
+│   │   │   ├── revise/             # Quick Revise: start, card, buttons and end
+│   │   │   ├── problems/           # Solved problems, grouped by day
+│   │   │   └── profile/            # Coding platforms, note style (with Clone My Style) and account
+│   │   ├── constants/              # Styles, languages, categories, time windows, labels & the sample data of the start page
+│   │   ├── context/                # AuthContext (JWT session), ThemeContext (Light/Dark) & AppDataContext (data for several pages)
+│   │   ├── hooks/                  # The logic of each screen, for example useDashboard, useNotes, useGenerator, useRevision, useNoteStyle
+│   │   ├── pages/                  # LandingPage, LoginPage, RegisterPage, and one page for each /app URL
 │   │   ├── services/               # Fetch API client with Bearer token & 401 handling
-│   │   └── utils/                  # Note text helpers, Copy Markdown & "25 minutes ago"
+│   │   ├── utils/                  # Note text, Copy Markdown, note filters, code colors, flowcharts, dates & "25 minutes ago"
+│   │   └── index.css               # All colors, fonts and base styles
 │   ├── index.html
 │   ├── package.json
 │   ├── vercel.json                 # SPA rewrite rules
@@ -88,7 +99,7 @@ NotePersona/
 │   ├── src/main/java/com/notepersona/
 │   │   ├── client/                 # PlatformClient, LeetCodeClient, GeeksForGeeksClient, CodeChefClient, HackerRankClient, CodeforcesClient
 │   │   ├── config/                 # AppProperties, NoteConstants, IndiaTime, BackgroundConfig, PlatformHttpConfig
-│   │   ├── controller/             # AuthController, ProfileController, NotesController, PlatformController, ProblemController, InternalSyncController, HealthController
+│   │   ├── controller/             # AuthController, ProfileController, NotesController, PlatformController, ProblemController, DashboardController, InternalSyncController, HealthController
 │   │   ├── dto/                    # Request & response records
 │   │   ├── entity/                 # User, StyleProfile, Note, PlatformAccount, SolvedProblem JPA entities
 │   │   ├── enums/                  # Platform, NoteStatus, SolvedDay
@@ -97,7 +108,7 @@ NotePersona/
 │   │   ├── repository/             # Spring Data JPA repositories
 │   │   ├── scheduler/              # PlatformSyncScheduler (every hour)
 │   │   ├── security/               # SecurityConfig, JwtService, JwtAuthenticationFilter
-│   │   └── service/                # AuthService, ProfileService, NoteService, GeminiService, HealthService, PromptBuilder, PlatformService, PlatformSyncService, InternalSyncService, AutoNoteService, ProfileLinkReader
+│   │   └── service/                # AuthService, ProfileService, NoteService, GeminiService, HealthService, PromptBuilder, PlatformService, PlatformSyncService, InternalSyncService, AutoNoteService, ProfileLinkReader, DashboardService
 │   ├── src/main/resources/         # application.yml, schema.sql & drop-platform-checks.sql
 │   ├── src/test/java/com/notepersona/ # Integration & unit tests (H2 PostgreSQL mode)
 │   ├── Dockerfile                  # Multi-stage Eclipse Temurin 21 build/runtime
@@ -136,6 +147,7 @@ NotePersona/
 | `POST /api/platforms/sync` | JWT | Look for new solved problems now |
 | `GET /api/problems` | JWT | Solved problems of the last 7 days (Indian time) with their note status |
 | `POST /api/problems/{id}/note` | JWT | Create or retry the note of a solved problem |
+| `GET /api/dashboard` | JWT | All Dashboard numbers: solved problems, notes, streaks, platforms, topics, the last 30 days, and the latest 10 problems |
 | `POST /api/internal/sync` | `X-Sync-Secret` header | Start the sync of all users in the background |
 
 ---
@@ -167,7 +179,7 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 PLATFORM_SYNC_ENABLED=true
 PLATFORM_SYNC_INTERVAL=1h
 SYNC_SECRET=
-JWT_SECRET=replace-with-a-32-plus-byte-random-secret
+JWT_SECRET=replace-with-a-random-text-of-at-least-32-characters
 JWT_EXPIRATION_MS=86400000
 CORS_ORIGIN=http://localhost:5173
 ```

@@ -1,3 +1,4 @@
+// The logged-in user and the login token. It also has the functions login, register and logout.
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -9,7 +10,7 @@ import {
   setUnauthorizedHandler,
   TOKEN_STORAGE_KEY,
   USER_STORAGE_KEY,
-} from '../services/api';
+} from '@/services/api';
 
 const AuthContext = createContext(null);
 

@@ -1,54 +1,92 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+// All URLs of the app. The pages under /app need a login and share one layout.
+// lazy() loads the code of a page only when the page is opened, so the first load is smaller.
+import { lazy, Suspense } from 'react';
+import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  Navigate,
+  Outlet,
+  Route,
+  RouterProvider,
+} from 'react-router-dom';
+import PageError from './components/ui/PageError';
+import PageSkeleton from './components/ui/PageSkeleton';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
-import AppPage from './pages/AppPage';
-import LandingPage from './pages/LandingPage';
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
+
+const AppLayout = lazy(() => import('./components/layout/AppLayout'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const GeneratePage = lazy(() => import('./pages/GeneratePage'));
+const LandingPage = lazy(() => import('./pages/LandingPage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const NotesPage = lazy(() => import('./pages/NotesPage'));
+const ProblemsPage = lazy(() => import('./pages/ProblemsPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const RevisePage = lazy(() => import('./pages/RevisePage'));
+
+function FullPageSkeleton() {
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <PageSkeleton />
+    </div>
+  );
+}
 
 function ProtectedRoute({ children }) {
   const { user, token, loading } = useAuth();
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] text-[#475569] dark:bg-[#0B1120] dark:text-[#94A3B8]">
-        <div className="flex items-center gap-2.5 text-sm font-medium">
-          <Loader2 className="h-5 w-5 animate-spin text-[#0F766E] dark:text-[#14B8A6]" />
-          Loading workspace...
-        </div>
-      </div>
-    );
-  }
-
-  if (!token || !user) {
-    return <Navigate to="/login" replace />;
-  }
-
+  if (loading) return <FullPageSkeleton />;
+  if (!token || !user) return <Navigate to="/login" replace />;
   return children;
 }
+
+// The login data is inside the router, because login and logout open another page
+function Root() {
+  return (
+    <AuthProvider>
+      <Suspense fallback={<FullPageSkeleton />}>
+        <Outlet />
+      </Suspense>
+    </AuthProvider>
+  );
+}
+
+const router = createBrowserRouter(
+  createRoutesFromElements(
+    <Route element={<Root />} errorElement={<PageError />}>
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route
+        path="/app"
+        element={
+          <ProtectedRoute>
+            <AppLayout />
+          </ProtectedRoute>
+        }
+      >
+        {/* If a page has an error, the menu stays and the user can open another page */}
+        <Route errorElement={<PageError />}>
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="generate" element={<GeneratePage />} />
+          <Route path="notes/:noteId?" element={<NotesPage />} />
+          <Route path="revise" element={<RevisePage />} />
+          <Route path="problems" element={<ProblemsPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route index element={<Navigate to="/app/dashboard" replace />} />
+          <Route path="*" element={<Navigate to="/app/dashboard" replace />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Route>
+  )
+);
 
 export default function App() {
   return (
     <ThemeProvider>
-      <BrowserRouter>
-        <AuthProvider>
-          <Routes>
-            <Route path="/" element={<LandingPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route
-              path="/app"
-              element={
-                <ProtectedRoute>
-                  <AppPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </AuthProvider>
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </ThemeProvider>
   );
 }

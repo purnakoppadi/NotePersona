@@ -1,27 +1,18 @@
+// Lists and labels that several screens use.
+import { GraduationCap, List, TriangleAlert, Workflow } from 'lucide-react';
+
 export const STYLES = [
-  {
-    id: 'cheat_sheet',
-    label: 'Cheat Sheet',
-    description: 'High-density formulas, patterns & bullet points',
-  },
-  {
-    id: 'visual',
-    label: 'Visual Trace',
-    description: 'ASCII diagrams, pointer states & dry runs',
-  },
-  {
-    id: 'beginner',
-    label: 'Beginner',
-    description: 'Intuition-first analogies & step-by-step clarity',
-  },
-  {
-    id: 'exam_trap',
-    label: 'Exam Traps',
-    description: 'Edge cases, off-by-one bugs & interview gotchas',
-  },
+  { id: 'cheat_sheet', label: 'Cheat Sheet', description: 'Short points and formulas', icon: List },
+  { id: 'visual', label: 'Visual Trace', description: 'Flowchart and dry run', icon: Workflow },
+  { id: 'beginner', label: 'Beginner', description: 'Simple words, small steps', icon: GraduationCap },
+  { id: 'exam_trap', label: 'Exam Traps', description: 'Edge cases and common bugs', icon: TriangleAlert },
 ];
 
-export const CODING_LANGUAGES = ['Java', 'C++', 'Python'];
+export const CODING_LANGUAGES = [
+  { value: 'Java', label: 'Java' },
+  { value: 'C++', label: 'C++' },
+  { value: 'Python', label: 'Python' },
+];
 
 // Keep this list the same as CATEGORIES in NoteConstants.java
 export const CATEGORIES = [
@@ -61,26 +52,48 @@ export const CARD_LABELS = {
   dryRun: 'Dry Run (Optimal)',
   traps: 'Edge Cases & Traps',
   takeaways: 'Key Takeaways',
+  solutions: 'Solutions',
+  diagram: 'Flowchart',
   approach: 'Approach / Pattern',
   complexity: 'Complexity',
   example: 'Code Solution',
 };
 
+// The platform and difficulty filters of My Notes. An empty value means "all".
+export const PLATFORM_FILTERS = [
+  { value: '', label: 'All platforms' },
+  { value: 'LEETCODE', label: 'LeetCode' },
+  { value: 'GEEKSFORGEEKS', label: 'GeeksforGeeks' },
+  { value: 'CODECHEF', label: 'CodeChef' },
+  { value: 'HACKERRANK', label: 'HackerRank' },
+  { value: 'CODEFORCES', label: 'Codeforces' },
+  { value: 'none', label: 'Added by hand' },
+];
+
+export const DIFFICULTY_FILTERS = [
+  { value: '', label: 'All difficulties' },
+  { value: 'easy', label: 'Easy' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'hard', label: 'Hard' },
+  { value: 'rating', label: 'Rating (number)' },
+];
+
 export const TIME_WINDOWS = [
-  { id: null, label: 'All Time', summary: 'across all time' },
-  { id: 7, label: 'Last 7 Days', summary: 'in the last 7 days' },
-  { id: 30, label: 'Last 30 Days', summary: 'in the last 30 days' },
-  { id: 60, label: 'Last 60 Days', summary: 'in the last 60 days' },
+  { id: null, label: 'All Time' },
+  { id: 7, label: 'Last 7 Days' },
+  { id: 30, label: 'Last 30 Days' },
+  { id: 60, label: 'Last 60 Days' },
 ];
 
 // Filters for the list of solved problems. The server sends 7 days, and tells us the day of each problem.
 export const SOLVED_DAYS = [
-  { label: 'Today', days: ['TODAY'], empty: 'No problems solved today yet.' },
-  { label: 'Yesterday', days: ['YESTERDAY'], empty: 'No problems solved yesterday.' },
+  { id: 'today', label: 'Today', days: ['TODAY'], empty: 'No problems solved today yet' },
+  { id: 'yesterday', label: 'Yesterday', days: ['YESTERDAY'], empty: 'No problems solved yesterday' },
   {
+    id: 'week',
     label: 'Last 7 Days',
     days: ['TODAY', 'YESTERDAY', 'EARLIER'],
-    empty: 'No problems solved in the last 7 days.',
+    empty: 'No problems solved in the last 7 days',
   },
 ];
 

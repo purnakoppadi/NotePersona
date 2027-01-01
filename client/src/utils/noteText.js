@@ -17,6 +17,35 @@ export function formatMultilineText(text) {
     .trim();
 }
 
+// Splits a text into blocks: a normal line is a text, and points ("- point") that follow each other are a list.
+export function textBlocks(text) {
+  const blocks = [];
+  for (const line of (text || '').split('\n').filter((part) => part.trim())) {
+    const isPoint = /^\s*[-*•]\s/.test(line);
+    if (isPoint && Array.isArray(blocks.at(-1))) blocks.at(-1).push(line);
+    else blocks.push(isPoint ? [line] : line);
+  }
+  return blocks;
+}
+
+// The parts of a note in reading order. A part without content is left out.
+// Old notes have no solutions, so they use the parts "approach", "complexity" and "example".
+export function noteSections(note) {
+  const parts = [
+    ['summary', note.problem_summary],
+    ['intuition', note.core_intuition],
+    ['approach', note.key_formula_or_approach],
+    ['complexity', note.time_space_complexity],
+    ['example', note.code_or_example],
+    ['solutions', note.optimal],
+    ['dryRun', note.dry_run],
+    ['traps', note.edge_cases_or_traps?.length],
+    ['takeaways', note.key_takeaways?.length],
+    ['diagram', note.mermaid_diagram],
+  ];
+  return parts.filter(([, content]) => content).map(([id]) => ({ id, title: CARD_LABELS[id] }));
+}
+
 export function noteToMarkdown(note, meta) {
   const lines = headerLines(note, meta);
   if (note.optimal) {

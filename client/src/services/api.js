@@ -1,3 +1,4 @@
+// All calls to the backend. request() adds the login token and turns errors into readable messages.
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 
 export const TOKEN_STORAGE_KEY = 'notepersona_token';
@@ -38,9 +39,9 @@ async function request(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...fetchOptions,
-    headers,
+  // fetch itself fails only if there is no connection to the server
+  const response = await fetch(`${API_BASE}${path}`, { ...fetchOptions, headers }).catch(() => {
+    throw new Error('The server is not reachable. Please check your internet connection.');
   });
 
   const data = await response.json().catch(() => ({}));
@@ -69,10 +70,6 @@ async function request(path, options = {}) {
   }
 
   return data;
-}
-
-export function checkHealth() {
-  return request('/api/health', { skipAuth: true });
 }
 
 export function loginUser(payload) {
@@ -127,14 +124,8 @@ export function cloneStyle(payload) {
   });
 }
 
-export function fetchNotes({ category, tag, search, days } = {}) {
-  const params = new URLSearchParams();
-  if (category) params.set('category', category);
-  if (tag) params.set('tag', tag);
-  if (search && search.trim()) params.set('search', search.trim());
-  if (days) params.set('days', String(days));
-  const qs = params.toString();
-  return request(`/api/notes${qs ? `?${qs}` : ''}`);
+export function fetchNotes({ days } = {}) {
+  return request(`/api/notes${days ? `?days=${days}` : ''}`);
 }
 
 export function fetchCategories({ days } = {}) {
@@ -181,6 +172,10 @@ export function markNoteRevised(id) {
   return request(`/api/notes/${id}/revise`, {
     method: 'PATCH',
   });
+}
+
+export function fetchDashboard() {
+  return request('/api/dashboard');
 }
 
 export function fetchPlatforms() {
