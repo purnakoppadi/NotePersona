@@ -13,6 +13,7 @@ import com.notepersona.repository.PlatformAccountRepository;
 import com.notepersona.repository.SolvedProblemRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 
@@ -124,6 +125,9 @@ public class PlatformSyncService {
             if (account != null && !wasJustSynced(account)) {
                 saveNewProblems(account, fetchSolves(account.getPlatform(), account.getUsername()));
             }
+        } catch (DataIntegrityViolationException ex) {
+            // Another server saved the same problem at the same moment. The next sync finds the rest.
+            log.info("A problem was already saved by another server");
         } catch (RuntimeException ex) {
             saveError(accountId, ex);
         }

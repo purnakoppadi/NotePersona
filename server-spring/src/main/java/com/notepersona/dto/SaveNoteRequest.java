@@ -19,6 +19,7 @@ public record SaveNoteRequest(
     String title,
 
     @NotBlank(message = "raw_input is required.")
+    @Size(max = 25000, message = "raw_input exceeds 25,000 characters.")
     @JsonProperty("raw_input")
     String rawInput,
 

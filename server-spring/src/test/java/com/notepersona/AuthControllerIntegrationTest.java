@@ -119,6 +119,17 @@ class AuthControllerIntegrationTest {
     }
 
     @Test
+    void registerAcceptsPasswordsUntil72Bytes() throws Exception {
+        register("Asha", "asha@example.com", "a".repeat(72)).andExpect(status().isCreated());
+
+        for (String tooLong : List.of("a".repeat(73), "\u0915".repeat(30))) {
+            register("Ravi", "ravi@example.com", tooLong)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("This password is too long. Please use a shorter one."));
+        }
+    }
+
+    @Test
     void loginReturnsTokenAndUser() throws Exception {
         register("Kiran", "kiran@example.com", "secret123").andExpect(status().isCreated());
 
@@ -164,6 +175,7 @@ class AuthControllerIntegrationTest {
                 delete("/api/platforms/" + UUID.randomUUID()),
                 get("/api/problems"),
                 post("/api/problems/" + UUID.randomUUID() + "/note"),
+                get("/api/dashboard"),
                 post("/api/internal/sync"), // needs the secret header instead of a token
                 get("/api/internal/sync"),
                 post("/api/internal/other")

@@ -4,6 +4,7 @@ import com.notepersona.client.CodeChefClient;
 import com.notepersona.client.GeeksForGeeksClient;
 import com.notepersona.client.LeetCodeClient;
 import com.notepersona.dto.ProblemDetailsDto;
+import com.notepersona.dto.SaveNoteRequest;
 import com.notepersona.entity.Note;
 import com.notepersona.entity.SolvedProblem;
 import com.notepersona.entity.User;
@@ -28,6 +29,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -293,6 +295,23 @@ class AutoNoteServiceTest {
         verify(geminiService).generateStructuredNote(any(), any(), any(), any(), any(), any());
         assertThat(noteRepository.count()).isEqualTo(0);
         assertThat(reload(problem).getNoteStatus()).isEqualTo(NoteStatus.READY);
+    }
+
+    @Test
+    void serversThatFinishAtTheSameMomentSaveOnlyOneNote() {
+        SolvedProblem problem = saveProblem("two-sum", NoteStatus.PENDING, 1);
+        SaveNoteRequest note = new SaveNoteRequest("cheat_sheet", "Java", "Two Sum", "Rough text",
+                TestNotes.fullNote("Two Sum", "Array", List.of()), List.of());
+
+        List<CompletableFuture<Void>> servers = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            SolvedProblem copy = reload(problem);
+            servers.add(CompletableFuture.runAsync(() -> noteService.saveProblemNote(user.getId(), copy, note)));
+        }
+        servers.forEach(CompletableFuture::join);
+
+        assertThat(noteRepository.count()).isEqualTo(1);
+        assertThat(reload(problem).getNoteId()).isEqualTo(noteRepository.findAll().get(0).getId());
     }
 
     @Test

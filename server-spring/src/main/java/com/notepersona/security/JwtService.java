@@ -10,8 +10,6 @@ import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Date;
 import java.util.UUID;
 
@@ -19,11 +17,13 @@ import java.util.UUID;
 @Service
 public class JwtService {
 
+    private static final int MIN_SECRET_LENGTH = 32;
+
     private final SecretKey signingKey;
     private final long expirationMs;
 
     public JwtService(AppProperties properties) {
-        this.signingKey = deriveKey(properties.getJwt().getSecret());
+        this.signingKey = createKey(properties.getJwt().getSecret());
         this.expirationMs = properties.getJwt().getExpirationMs();
     }
 
@@ -58,16 +58,12 @@ public class JwtService {
         }
     }
 
-    private SecretKey deriveKey(String secret) {
-        byte[] raw = (secret == null ? "" : secret).getBytes(StandardCharsets.UTF_8);
-        if (raw.length >= 32) {
-            return Keys.hmacShaKeyFor(raw);
+    /** With a missing or short secret, other people could create valid tokens. Then the server does not start. */
+    private SecretKey createKey(String secret) {
+        if (secret == null || secret.length() < MIN_SECRET_LENGTH) {
+            throw new IllegalStateException("JWT_SECRET is missing or too short. Set it to a random text with at least "
+                    + MIN_SECRET_LENGTH + " characters.");
         }
-        try {
-            byte[] hashed = MessageDigest.getInstance("SHA-256").digest(raw);
-            return Keys.hmacShaKeyFor(hashed);
-        } catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 unavailable", ex);
-        }
+        return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 }

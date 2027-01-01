@@ -109,7 +109,7 @@ public class AppProperties {
 
     /** Settings under app.jwt. */
     public static class Jwt {
-        private String secret = "notepersona-dev-secret-key-change-me-in-production-32bytes";
+        private String secret = "";
         private long expirationMs = 86_400_000L;
 
         public String getSecret() {

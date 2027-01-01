@@ -90,12 +90,4 @@ public class StyleProfile {
     public void setCustomInstructions(String customInstructions) {
         this.customInstructions = customInstructions;
     }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
-    }
-
-    public void setUpdatedAt(Instant updatedAt) {
-        this.updatedAt = updatedAt;
-    }
 }

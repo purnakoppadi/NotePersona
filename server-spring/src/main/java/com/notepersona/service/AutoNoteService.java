@@ -76,11 +76,8 @@ public class AutoNoteService {
         if (details.statement().isBlank()) {
             content = addNoStatementText(content, noStatementText(problem));
         }
-        // Gemini needs some time, so we check again before we save
-        if (isStillWaiting(problem)) {
-            noteService.saveProblemNote(userId, problem, new SaveNoteRequest(answer.meta().style(),
-                    answer.meta().codingLanguage(), content.title(), rawInput, content, content.tags()));
-        }
+        noteService.saveProblemNote(userId, problem, new SaveNoteRequest(answer.meta().style(),
+                answer.meta().codingLanguage(), content.title(), rawInput, content, content.tags()));
     }
 
     private void addDetails(SolvedProblem problem, ProblemDetailsDto details) {

@@ -41,7 +41,7 @@ app:
     sync-secret: ${SYNC_SECRET:}
     pause-between-accounts: 2s
   jwt:
-    secret: ${JWT_SECRET:notepersona-dev-secret-key-change-me-in-production-32bytes}
+    secret: ${JWT_SECRET:} # required, at least 32 characters. Without it the server does not start.
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   cors:
     allowed-origins: ${CORS_ORIGIN:http://localhost:5173,http://127.0.0.1:5173}

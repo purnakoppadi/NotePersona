@@ -8,6 +8,8 @@ import com.notepersona.config.NoteConstants;
 import com.notepersona.dto.ApproachDto;
 import com.notepersona.dto.GeneratedNoteDto;
 import com.notepersona.exception.ExternalServiceException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -23,6 +25,8 @@ import java.util.Map;
 /** Sends prompts to the Google Gemini API and turns the JSON answers into Java objects. */
 @Service
 public class GeminiService {
+
+    private static final Logger log = LoggerFactory.getLogger(GeminiService.class);
 
     private final RestClient restClient;
     private final AppProperties properties;
@@ -111,9 +115,9 @@ public class GeminiService {
             HttpStatus status = (code == 429 || code == 503) ? HttpStatus.valueOf(code) : HttpStatus.BAD_GATEWAY;
             throw new ExternalServiceException(status, "Gemini API request failed (" + code + ").");
         } catch (Exception ex) {
-            // No answer at all, for example a timeout
-            throw new ExternalServiceException(
-                    HttpStatus.BAD_GATEWAY, "Gemini API request failed: " + ex.getMessage());
+            // No answer at all, for example a timeout. The real reason is only written to the log.
+            log.warn("Gemini request failed: {}", ex.toString());
+            throw new ExternalServiceException(HttpStatus.BAD_GATEWAY, "Gemini did not answer. Please try again.");
         }
         return readAnswerText(responseBody);
     }
@@ -140,8 +144,9 @@ public class GeminiService {
             JsonNode firstPart = root.path("candidates").path(0).path("content").path("parts").path(0);
             text = firstPart.path("text").asText("");
         } catch (JsonProcessingException ex) {
+            log.warn("Gemini sent a broken answer: {}", ex.toString());
             throw new ExternalServiceException(
-                    HttpStatus.BAD_GATEWAY, "Gemini API request failed: " + ex.getMessage());
+                    HttpStatus.BAD_GATEWAY, "Gemini sent an answer that we could not read. Please try again.");
         }
 
         if (text.isBlank()) {

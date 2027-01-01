@@ -1,5 +1,8 @@
 package com.notepersona.exception;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -23,6 +26,8 @@ import java.util.Map;
 /** Catches all exceptions and sends them to the frontend in one JSON format. */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<Map<String, Object>> handleApiException(ApiException ex) {
@@ -88,8 +93,16 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.NOT_FOUND, "Route not found.", null);
     }
 
+    /** The database refused the data, for example because two requests saved the same thing at the same moment. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleRefusedData(DataIntegrityViolationException ex) {
+        return buildError(HttpStatus.CONFLICT, "This could not be saved. Maybe it already exists. Please try again.", null);
+    }
+
+    /** An error that we did not expect. The user sees no details, they are only in the server log. */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGeneric(Exception ex) {
+        log.error("Unexpected error", ex);
         return buildError(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error.", null);
     }
 

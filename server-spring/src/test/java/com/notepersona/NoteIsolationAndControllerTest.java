@@ -227,8 +227,8 @@ class NoteIsolationAndControllerTest {
     }
 
     @Test
-    void daysMustBePositive() throws Exception {
-        for (String url : List.of("/api/notes?days=0", "/api/notes/revision-deck?days=-7")) {
+    void daysMustBeBetweenOneDayAndTenYears() throws Exception {
+        for (String url : List.of("/api/notes?days=0", "/api/notes/revision-deck?days=-7", "/api/notes?days=99999999")) {
             mockMvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, tokenA))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.status").value(400));
