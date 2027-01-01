@@ -3,7 +3,9 @@ package com.notepersona.repository;
 import com.notepersona.entity.SolvedProblem;
 import com.notepersona.enums.NoteStatus;
 import com.notepersona.enums.Platform;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -31,6 +33,13 @@ public interface SolvedProblemRepository extends JpaRepository<SolvedProblem, UU
     List<SolvedProblem> findAllByUserIdAndNoteStatusOrderBySolvedAtDesc(UUID userId, NoteStatus noteStatus);
 
     Optional<SolvedProblem> findByIdAndUserId(UUID id, UUID userId);
+
+    /**
+     * Finds the problem if it still waits for a note, and locks its row until the end of the transaction.
+     * A second server has to wait, and then it finds nothing. So two servers never save the same note.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<SolvedProblem> findByIdAndNoteStatus(UUID id, NoteStatus noteStatus);
 
     Optional<SolvedProblem> findByUserIdAndNoteId(UUID userId, UUID noteId);
 

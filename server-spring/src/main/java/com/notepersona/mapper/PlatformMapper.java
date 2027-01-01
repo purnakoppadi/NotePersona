@@ -1,6 +1,8 @@
 package com.notepersona.mapper;
 
 import com.notepersona.config.IndiaTime;
+import com.notepersona.dto.DashboardPlatformDto;
+import com.notepersona.dto.DashboardProblemDto;
 import com.notepersona.dto.PlatformAccountDto;
 import com.notepersona.dto.SolvedProblemDto;
 import com.notepersona.entity.PlatformAccount;
@@ -43,6 +45,33 @@ public class PlatformMapper {
                 problem.getNoteStatus(),
                 problem.getNoteId(),
                 problem.getError()
+        );
+    }
+
+    public DashboardPlatformDto toDashboardPlatform(PlatformAccountDto account, int solvedCount) {
+        return new DashboardPlatformDto(
+                account.platform(),
+                account.platformName(),
+                account.username() != null,
+                account.username(),
+                solvedCount,
+                account.lastSyncedAt(),
+                account.lastError()
+        );
+    }
+
+    public DashboardProblemDto toDashboardProblem(SolvedProblem problem, String category) {
+        return new DashboardProblemDto(
+                problem.getId(),
+                problem.getTitle(),
+                problem.getUrl(),
+                problem.getPlatform(),
+                problem.getPlatform().getDisplayName(),
+                problem.getDifficulty(),
+                category,
+                problem.getSolvedAt(),
+                problem.getNoteStatus(),
+                problem.getNoteId()
         );
     }
 }

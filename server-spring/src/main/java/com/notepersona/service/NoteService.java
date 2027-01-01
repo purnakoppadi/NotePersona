@@ -54,6 +54,7 @@ public class NoteService {
     );
     private static final long MAX_IMAGE_BYTES = 5L * 1024L * 1024L;
     private static final int MAX_RAW_INPUT_LENGTH = 25_000;
+    private static final int MAX_DAYS = 3650; // 10 years
 
     private final NoteRepository noteRepository;
     private final UserRepository userRepository;
@@ -137,9 +138,15 @@ public class NoteService {
         return noteMapper.toRecordDto(noteRepository.save(newNote(userId, request)));
     }
 
-    /** Saves the note of a solved problem and connects both. If one part fails, nothing is saved. */
+    /**
+     * Saves the note of a solved problem and connects both. If one part fails, nothing is saved.
+     * Nothing is saved either if the problem does not wait any more, for example because another server was faster.
+     */
     @Transactional
     public void saveProblemNote(UUID userId, SolvedProblem problem, SaveNoteRequest request) {
+        if (solvedProblemRepository.findByIdAndNoteStatus(problem.getId(), NoteStatus.PENDING).isEmpty()) {
+            return;
+        }
         Note note = newNote(userId, request);
         note.setPlatform(problem.getPlatform());
         note.setProblemUrl(problem.getUrl());
@@ -192,7 +199,11 @@ public class NoteService {
     /** Counts the notes of each category. Empty categories are left out, and the biggest one comes first. */
     @Transactional(readOnly = true)
     public List<CategoryCountDto> countCategories(UUID userId, Integer days) {
-        List<NoteRecordDto> notes = loadNotes(userId, days);
+        return countCategories(loadNotes(userId, days));
+    }
+
+    /** The same for notes that are already loaded. */
+    public List<CategoryCountDto> countCategories(List<NoteRecordDto> notes) {
         List<CategoryCountDto> counts = new ArrayList<>();
 
         for (String category : NoteConstants.CATEGORIES) {
@@ -211,7 +222,7 @@ public class NoteService {
     }
 
     /** Loads the notes of one user. With days, only the notes that were solved or saved in the last days. */
-    private List<NoteRecordDto> loadNotes(UUID userId, Integer days) {
+    public List<NoteRecordDto> loadNotes(UUID userId, Integer days) {
         Instant since = resolveSince(days);
 
         List<Note> notes = (since == null)
@@ -366,8 +377,8 @@ public class NoteService {
         if (days == null) {
             return null;
         }
-        if (days < 1) {
-            throw new BadRequestException("days must be a positive integer.");
+        if (days < 1 || days > MAX_DAYS) {
+            throw new BadRequestException("days must be between 1 and " + MAX_DAYS + ".");
         }
         return Instant.now().minus(days, ChronoUnit.DAYS);
     }
