@@ -1,226 +1,200 @@
-# NotePersona
+<p align="center">
+  <a href="https://note-persona.vercel.app"><img src="docs/images/banner.png" alt="NotePersona: Solve it once. Never forget it. Next to the text, the app shows the optimal solution of a note with its steps and Java code." width="100%"></a>
+</p>
 
-*Turn messy code, voice notes, and screenshots into structured DSA revision decks—tailored to the way you learn.*
+<p align="center">
+  <b>NotePersona finds the DSA problems you solve on LeetCode, CodeChef, GeeksforGeeks and more, and writes a full revision note for each of them.</b>
+</p>
 
-![Java 21](https://img.shields.io/badge/Java-21-0F766E?style=flat-square&logo=openjdk&logoColor=white)
-![Spring Boot 3.5.6](https://img.shields.io/badge/Spring%20Boot-3.5.6-0F766E?style=flat-square&logo=springboot&logoColor=white)
-![React + Vite](https://img.shields.io/badge/React%20%2B%20Vite-19%20%2F%206-0F766E?style=flat-square&logo=react&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-v4-0F766E?style=flat-square&logo=tailwindcss&logoColor=white)
-![PostgreSQL Neon](https://img.shields.io/badge/PostgreSQL-Neon-0F766E?style=flat-square&logo=postgresql&logoColor=white)
-![Google Gemini API](https://img.shields.io/badge/Google%20Gemini-API-0F766E?style=flat-square&logo=googlegemini&logoColor=white)
-![JWT Auth](https://img.shields.io/badge/Auth-JWT-0F766E?style=flat-square&logo=jsonwebtokens&logoColor=white)
+<p align="center">
+  <a href="https://note-persona.vercel.app"><img src="https://img.shields.io/badge/Live_App-2455E6?style=for-the-badge&logo=vercel&logoColor=white" alt="Live App"></a>
+  <a href="#features"><img src="https://img.shields.io/badge/Features-56627A?style=for-the-badge" alt="Features"></a>
+  <a href="#architecture"><img src="https://img.shields.io/badge/Architecture-56627A?style=for-the-badge" alt="Architecture"></a>
+  <a href="#run-locally"><img src="https://img.shields.io/badge/Run_locally-56627A?style=for-the-badge" alt="Run locally"></a>
+</p>
 
-### Live Demo
+> [!NOTE]
+> **Live app:** https://note-persona.vercel.app
+>
+> The free backend server sleeps when nobody uses it. The first request can take about 50 seconds, sometimes a little longer.
 
-- **Live App:** https://note-persona.vercel.app
-- **Backend API:** https://notepersona.onrender.com
-- **Health Check:** https://notepersona.onrender.com/api/health
+## Why I built it
 
-> **Note:** The backend is hosted on Render's free tier, so the first request after inactivity may take ~50 seconds to wake up.
+- After a hard problem, nobody wants to spend 20 more minutes on a clean note.
+- Without a note, the idea is often forgotten before the interview.
+- So I built an app that writes the note by itself and helps you revise it.
 
----
+## How it works
 
-## The Problem & Solution
+1. **Connect your username.** Type your public username for one or more coding platforms. The app never asks for a password.
+2. **Solve as usual.** NotePersona looks for new solved problems every hour, and also when you open the app.
+3. **Revise.** The note waits in the right topic folder, with the brute force, the optimal solution, a dry run and the edge cases.
 
-**DSA** interview preparation fails at revision time for three predictable reasons:
+## Screenshots
 
-1. **Too much friction after solving a problem** — After debugging a hard problem, nobody wants to spend 20 minutes formatting clean study docs.
-2. **Generic notes don't stick** — Some learners remember visual dry-run flowcharts, others want ultra-dense cheat sheets, and others need edge-case callouts.
-3. **Last-week amnesia** — Solving 10–15 problems a week doesn't help if half of them are forgotten before interview day.
+All pictures show demo data.
 
-**NotePersona fixes all three in seconds:** dump rough code, speak a quick Voice Dump, or upload a whiteboard/problem screenshot, and NotePersona converts it into accurate, style-matched revision cards backed by a 5-minute spaced-repetition deck.
+**Dashboard:** what you solved today, your streak, the last 30 days and the newest notes.
 
----
+<img src="docs/images/dashboard.png" alt="Dashboard with 3 problems solved today, a streak of 12 days, a chart of the last 30 days, the topics and the recent problems" width="100%">
 
-## Key Features
+**Opened note:** every solution has its steps, the code, and the time and space it needs.
 
-- **Zero-Effort Multi-Modal Capture:** Paste raw text or rough code, dictate hands-free via **Voice Dump** (Web Speech API), or upload PNG/JPEG/WEBP screenshots for **Screenshot/Whiteboard OCR** using Google Gemini.
-- **Built for DSA:** Every note has a problem summary, the core intuition, the **Brute Force**, **Better**, and **Optimal** solutions with full code (`Java`, `C++`, `Python`), steps, and the reason for the Big-O, a dry run, edge cases, and key takeaways. The Visual style also adds a Mermaid flowchart.
-- **Automatic Category Folders:** Gemini puts every note into one of 20 categories (Stack, Graph, Dynamic Programming, ...). My Notes shows them as folders with note counts, and you can change the category of a note at any time.
-- **Automatic Notes from Coding Platforms:** Type your username or paste your public profile link for LeetCode, GeeksforGeeks, CodeChef, HackerRank, or Codeforces. The app looks for newly solved problems every hour and writes their notes in the background, starting with the problems of the day you connect. It only reads public data and never asks for a password.
-- **Style Profiles & Style Cloning:** Save default coding language and learning style (`Cheat Sheet`, `Visual Trace`, `Exam Traps`, `Beginner`), or paste one of your own past notes to extract reusable custom instructions automatically.
-- **Time-Window Practice & Revision Filters:** Filter your folders and notes and launch revision decks by the day a problem was solved for **All Time**, **Last 7 Days**, **Last 30 Days**, or **Last 60 Days** with one click (*Revise This Set* uses the selected category and days).
-- **Quick Revise:** Choose a folder and days, then go through one card at a time. First you see only the problem, so you can think, and `Space` shows the full note. Notes you never revised come first (`last_revised_at ASC NULLS FIRST, created_at ASC`), and a progress bar shows how far you are.
-- **Multi-User Auth & Isolation:** Stateless JWT authentication (`BCrypt` password hashing + `OncePerRequestFilter`) with every profile, note, and revision query strictly scoped to the authenticated user in PostgreSQL.
-- **Editorial Light / Dark Mode:** Clean developer-grade UI with persistent `localStorage` theme preference.
+<img src="docs/images/note.png" alt="Opened note on the Optimal tab with three steps, the Java code, O(n) time and O(1) space" width="100%">
 
----
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/landing.png" alt="Landing page with the text Solve it once. Never forget it. and a sample note for Two Sum"><br><b>Landing page</b> with a sample note to try</td>
+    <td width="50%"><img src="docs/images/folders.png" alt="My Notes with 17 topic folders, a search field and three filters"><br><b>My Notes:</b> one folder for each topic</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/revise.png" alt="Quick Revise card that shows only the problem, with the button Show answer"><br><b>Quick Revise:</b> think first, then open the answer</td>
+    <td><img src="docs/images/dark-mode.png" alt="The opened note Trapping Rain Water in dark mode"><br><b>Dark mode</b></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/mobile.png" alt="Three phone screens: the dashboard, an opened note and Quick Revise"><br><b>On the phone:</b> dashboard, opened note and Quick Revise</td>
+  </tr>
+</table>
 
-## Tech Stack & Architecture
+## Features
 
-| Layer | Technologies |
+- **Automatic notes:** for the problems you solve on LeetCode, GeeksforGeeks, CodeChef, HackerRank and Codeforces, from the day you connect.
+- **Full solutions:** from brute force to optimal, with code in Java, C++ or Python, Big-O, a dry run and edge cases.
+- **Your own input:** paste rough notes or code, speak, or upload a photo.
+- **Your style:** choose one of four note styles, or let the app copy the style of your own notes.
+- **Topic folders:** every note goes into one of 20 topics. Search, and filter by days, platform and difficulty.
+- **Quick Revise:** notes you never revised come first, then the ones you revised the longest time ago.
+- **Dashboard:** solved today, streak, last 30 days, topics and platforms on one page.
+- **Every screen:** light and dark mode, on the phone, the tablet and the desktop.
+
+## Tech stack
+
+| Part | Technologies |
 | --- | --- |
-| **Frontend** | React 19, Vite, Tailwind CSS v4, shadcn/ui (Radix UI), React Router, highlight.js (code colors), Mermaid flowcharts, Lucide Icons |
-| **Backend** | Java 21, Spring Boot 3.5.6, Spring Security, JWT (`jjwt`), Spring Data JPA |
-| **Database** | PostgreSQL (Neon Serverless) |
-| **HTML Parser** | jsoup (reads problem statements and the CodeChef table) |
-| **AI** | Google Gemini REST API (`RestClient` + structured JSON `responseSchema`) |
-| **Deployment** | Vercel (`/client`), Render + Docker (`/server-spring`) |
+| **Frontend** | ![React 19](https://img.shields.io/badge/React_19-61DAFB?style=for-the-badge&logo=react&logoColor=black) ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black) ![Vite 6](https://img.shields.io/badge/Vite_6-9135FF?style=for-the-badge&logo=vite&logoColor=white) ![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS_4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white) ![React Router 7](https://img.shields.io/badge/React_Router_7-CA4245?style=for-the-badge&logo=reactrouter&logoColor=white) ![Radix UI](https://img.shields.io/badge/Radix_UI-161618?style=for-the-badge&logo=radixui&logoColor=white) ![Mermaid](https://img.shields.io/badge/Mermaid-FF3670?style=for-the-badge&logo=mermaid&logoColor=white) |
+| **Backend** | ![Java 21](https://img.shields.io/badge/Java_21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white) ![Spring Boot 3.5](https://img.shields.io/badge/Spring_Boot_3.5-6DB33F?style=for-the-badge&logo=springboot&logoColor=white) ![Spring Security](https://img.shields.io/badge/Spring_Security-6DB33F?style=for-the-badge&logo=springsecurity&logoColor=white) ![Hibernate](https://img.shields.io/badge/Hibernate-59666C?style=for-the-badge&logo=hibernate&logoColor=white) ![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white) ![JUnit 5](https://img.shields.io/badge/JUnit_5-25A162?style=for-the-badge&logo=junit5&logoColor=white) |
+| **Database** | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white) ![Neon](https://img.shields.io/badge/Neon-34D59A?style=for-the-badge&logo=neon&logoColor=white) |
+| **AI** | ![Google Gemini](https://img.shields.io/badge/Google_Gemini-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white) |
+| **Deployment** | ![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white) ![Render](https://img.shields.io/badge/Render-000000?style=for-the-badge&logo=render&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-6172FF?style=for-the-badge&logo=docker&logoColor=white) ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white) |
+
+Also used: Spring Data JPA, jsoup (reads the HTML of the platforms), shadcn/ui, Lucide icons and highlight.js (code colors).
+
+## Architecture
 
 ```mermaid
 flowchart LR
-  C["React + Vite (Vercel)"] -->|"HTTPS + JWT Bearer"| S["Spring Boot REST API (Render / Docker)"]
-  S -->|"Spring Data JPA"| D["Neon PostgreSQL"]
-  S -->|"RestClient JSON Schema"| G["Google Gemini API"]
+  web["React website<br/>on Vercel"] -->|"JSON and JWT"| api["Spring Boot API<br/>on Render"]
+  job["GitHub Action<br/>every hour"] -->|"start the sync"| api
+  api -->|"users, notes, problems"| db[("PostgreSQL<br/>on Neon")]
+  api -->|"problem text"| ai["Google Gemini"]
+  api -->|"public profiles"| sites["LeetCode, GeeksforGeeks,<br/>CodeChef, HackerRank,<br/>Codeforces"]
 ```
 
----
+The website talks only to the backend, so the keys for Gemini and the database stay on the server. All addresses of the backend are in [docs/API.md](docs/API.md).
 
-## Project Structure
+## How an automatic note is made
+
+```mermaid
+sequenceDiagram
+  participant A as GitHub Action
+  participant S as Spring Boot
+  participant P as Coding platform
+  participant G as Gemini
+  participant D as PostgreSQL
+  A->>S: Start the sync
+  S->>P: Read the newest solved problems
+  S->>D: Save new problems as PENDING
+  Note over S,G: One background thread writes one note at a time
+  S->>P: Read the problem text
+  S->>G: Send the problem, style and language
+  G-->>S: Note as JSON
+  S->>D: Save the note and set READY
+```
+
+Opening the app or pressing "Sync now" starts the same steps. If Gemini is busy, the problem stays PENDING and the next sync tries again.
+
+## Engineering highlights
+
+- **One class for each platform.** All five implement the same `PlatformClient` interface. If a platform changes its website, only one class must be fixed.
+- **One background thread for notes.** Writing a note with Gemini takes time, so it happens in the background and nobody waits for it. One note at a time also avoids too many requests to Gemini.
+- **No duplicates.** A unique constraint and a row lock in PostgreSQL make sure that a solved problem is saved once and never gets two automatic notes, even if two servers work at the same moment.
+- **Users see only their own data.** The user id comes from the JWT, never from the request. The id of another user's note gives 404, as if the note did not exist.
+- **Structured JSON from Gemini.** The request has a response schema, and the server refuses a note without code for the brute force or the optimal solution. So the website always knows what it gets.
+- **182 backend tests.** They use an in-memory database and fake answers from Gemini and the platforms, so they need no PostgreSQL, no key and no real platform.
+
+## Project structure
 
 ```text
-NotePersona/
-├── .github/workflows/
-│   └── hourly-sync.yml             # Wakes up the backend every hour and starts the sync
-├── client/                         # React + Vite frontend (Vercel)
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── ui/                 # Common parts: Button, Card, Input, Select, Tabs, Badge, Dialog, Toast, PageHeader, ...
-│   │   │   ├── layout/             # AppLayout, AuthLayout, MainMenu, MobileBar, Logo, ThemeToggle
-│   │   │   ├── landing/            # One file for each section of the start page, and the live demo note
-│   │   │   ├── dashboard/          # Numbers, activity, recent problems, topics and platforms
-│   │   │   ├── generate/           # The form (text, voice, photo, style, language) and the new note
-│   │   │   ├── notes/              # My Notes (filters, folders, list) and the opened note (menu, solution tabs, code box, flowchart)
-│   │   │   ├── revise/             # Quick Revise: start, card, buttons and end
-│   │   │   ├── problems/           # Solved problems, grouped by day
-│   │   │   └── profile/            # Coding platforms, note style (with Clone My Style) and account
-│   │   ├── constants/              # Styles, languages, categories, time windows, labels & the sample data of the start page
-│   │   ├── context/                # AuthContext (JWT session), ThemeContext (Light/Dark) & AppDataContext (data for several pages)
-│   │   ├── hooks/                  # The logic of each screen, for example useDashboard, useNotes, useGenerator, useRevision, useNoteStyle
-│   │   ├── pages/                  # LandingPage, LoginPage, RegisterPage, and one page for each /app URL
-│   │   ├── services/               # Fetch API client with Bearer token & 401 handling
-│   │   ├── utils/                  # Note text, Copy Markdown, note filters, code colors, flowcharts, dates & "25 minutes ago"
-│   │   └── index.css               # All colors, fonts and base styles
-│   ├── index.html
-│   ├── package.json
-│   ├── vercel.json                 # SPA rewrite rules
-│   └── vite.config.js              # Local /api proxy to localhost:8080
-├── server-spring/                  # Java Spring Boot backend (Render / Docker)
-│   ├── src/main/java/com/notepersona/
-│   │   ├── client/                 # PlatformClient, LeetCodeClient, GeeksForGeeksClient, CodeChefClient, HackerRankClient, CodeforcesClient
-│   │   ├── config/                 # AppProperties, NoteConstants, IndiaTime, BackgroundConfig, PlatformHttpConfig
-│   │   ├── controller/             # AuthController, ProfileController, NotesController, PlatformController, ProblemController, DashboardController, InternalSyncController, HealthController
-│   │   ├── dto/                    # Request & response records
-│   │   ├── entity/                 # User, StyleProfile, Note, PlatformAccount, SolvedProblem JPA entities
-│   │   ├── enums/                  # Platform, NoteStatus, SolvedDay
-│   │   ├── exception/              # GlobalExceptionHandler (@RestControllerAdvice)
-│   │   ├── mapper/                 # NoteMapper, PlatformMapper (entity to DTO), HtmlMapper (HTML to text)
-│   │   ├── repository/             # Spring Data JPA repositories
-│   │   ├── scheduler/              # PlatformSyncScheduler (every hour)
-│   │   ├── security/               # SecurityConfig, JwtService, JwtAuthenticationFilter
-│   │   └── service/                # AuthService, ProfileService, NoteService, GeminiService, HealthService, PromptBuilder, PlatformService, PlatformSyncService, InternalSyncService, AutoNoteService, ProfileLinkReader, DashboardService
-│   ├── src/main/resources/         # application.yml, schema.sql & drop-platform-checks.sql
-│   ├── src/test/java/com/notepersona/ # Integration & unit tests (H2 PostgreSQL mode)
-│   ├── Dockerfile                  # Multi-stage Eclipse Temurin 21 build/runtime
-│   └── pom.xml
-├── .gitattributes
-├── .gitignore
-└── README.md
+client/                  React website
+└── src/
+    ├── pages/           one file for each screen
+    ├── components/      the parts of the screens
+    ├── hooks/           the logic of the screens
+    ├── services/        calls to the backend
+    ├── context/         login, theme and shared data
+    ├── constants/       lists and labels
+    └── utils/           small helper functions
+server-spring/           Spring Boot backend
+├── src/main/java/com/notepersona/
+│   ├── controller/      receives the requests
+│   ├── service/         the logic
+│   ├── repository/      database queries
+│   ├── entity/          database tables
+│   ├── dto/             request and response data
+│   ├── mapper/          turns data into another form
+│   ├── client/          one class for each coding platform
+│   ├── scheduler/       starts the hourly sync
+│   ├── security/        login with JWT
+│   ├── config/          settings
+│   ├── enums/           fixed values
+│   └── exception/       error messages for the user
+├── src/main/resources/  settings and SQL files
+└── src/test/            the tests
+docs/                    API, deployment and pictures
+.github/workflows/       the hourly job
 ```
 
----
+## Run locally
 
-## API Endpoints Overview
+You need Java 21+, Node.js 22+, PostgreSQL and a Gemini API key. First create an empty database with the name `notepersona`. The backend creates the tables by itself.
 
-| Method & Path | Auth | Description |
-| --- | --- | --- |
-| `GET /api/health` | Public | Service health check (`status`, `geminiConfigured`, `database`) |
-| `POST /api/auth/register` | Public | Register user, create a default style profile, return `{ token, user }` |
-| `POST /api/auth/login` | Public | Authenticate user credentials and return `{ token, user }` |
-| `GET /api/auth/me` | JWT | Return current authenticated user |
-| `GET /api/profile` | JWT | Fetch user defaults (`coding_language`, `default_style`) & `custom_instructions` |
-| `PUT /api/profile` | JWT | Update user defaults and `custom_instructions` |
-| `POST /api/profile/clone-style` | JWT | Analyze a sample note via Gemini and return 2–4 actionable style rules |
-| `POST /api/notes/generate` | JWT | Generate a detailed DSA note (brute force, better, optimal, dry run, category) |
-| `POST /api/notes/generate-from-media` | JWT | Multimodal note generation from uploaded PNG/JPEG/WEBP image (max 5 MB) |
-| `GET /api/notes` | JWT | List user notes with optional `category`, `tag`, `search`, and `days` filters |
-| `GET /api/notes/categories` | JWT | Count the notes of each category, with optional `days` |
-| `POST /api/notes` | JWT | Save a generated note for the authenticated user |
-| `POST /api/notes/{id}/regenerate` | JWT | Regenerate a saved note in another learning style |
-| `PATCH /api/notes/{id}/category` | JWT | Move a note to another category |
-| `DELETE /api/notes/{id}` | JWT | Delete a user-owned note |
-| `GET /api/notes/revision-deck` | JWT | Fetch spaced-repetition deck (`limit`, `category`, `days`) |
-| `PATCH /api/notes/{id}/revise` | JWT | Update `last_revised_at` timestamp after reviewing a card |
-| `GET /api/platforms` | JWT | One row for each coding platform, connected or not |
-| `POST /api/platforms` | JWT | Check a username or profile link, then connect the platform or change its username |
-| `DELETE /api/platforms/{id}` | JWT | Remove a coding profile (notes are kept) |
-| `POST /api/platforms/sync` | JWT | Look for new solved problems now |
-| `GET /api/problems` | JWT | Solved problems of the last 7 days (Indian time) with their note status |
-| `POST /api/problems/{id}/note` | JWT | Create or retry the note of a solved problem |
-| `GET /api/dashboard` | JWT | All Dashboard numbers: solved problems, notes, streaks, platforms, topics, the last 30 days, and the latest 10 problems |
-| `POST /api/internal/sync` | `X-Sync-Secret` header | Start the sync of all users in the background |
-
----
-
-## Local Setup
-
-### Prerequisites
-- **Java 21+** (for `/server-spring`)
-- **Node.js 18+** & **npm** (for `/client`)
-- **PostgreSQL** (local instance or Neon PostgreSQL connection)
-- **Google Gemini API Key**
-
-### 1. Backend (`/server-spring`)
+**1. Backend**
 
 ```powershell
-cd server-spring
+git clone https://github.com/purnakoppadi/NotePersona.git
+cd NotePersona/server-spring
 copy .env.example .env
 ```
 
-Fill in `server-spring/.env` with your local/Neon credentials and secrets:
+Fill in `server-spring/.env`:
 
-```env
-PORT=8080
-DATABASE_URL=jdbc:postgresql://localhost:5432/notepersona
-DB_USERNAME=postgres
-DB_PASSWORD=your_postgres_password
-GEMINI_API_KEY=your_gemini_api_key
-GEMINI_MODEL=gemini-3.5-flash-lite
-PLATFORM_SYNC_ENABLED=true
-PLATFORM_SYNC_INTERVAL=1h
-SYNC_SECRET=
-JWT_SECRET=replace-with-a-random-text-of-at-least-32-characters
-JWT_EXPIRATION_MS=86400000
-CORS_ORIGIN=http://localhost:5173
-```
+| Variable | Fill in | Value |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | `jdbc:postgresql://localhost:5432/notepersona` |
+| `DB_USERNAME` | Yes | The user of your PostgreSQL |
+| `DB_PASSWORD` | Yes | The password of this user |
+| `GEMINI_API_KEY` | Yes | Your key from Google AI Studio |
+| `JWT_SECRET` | Yes | A random text with at least 32 characters |
+| `SYNC_SECRET` | No | Only for the hourly job on GitHub |
+| `PORT` | Ready | `8080` |
+| `CORS_ORIGIN` | Ready | Address of the website: `http://localhost:5173` |
+| `GEMINI_MODEL` | Ready | `gemini-3.5-flash-lite` |
+| `JWT_EXPIRATION_MS` | Ready | How long a login is valid: `86400000` is 24 hours |
+| `PLATFORM_SYNC_ENABLED` | Ready | `true`: the server looks for solved problems by itself |
+| `PLATFORM_SYNC_INTERVAL` | Ready | How often it looks: `1h` |
 
-Run the backend and test suite:
+Then start it with `.\mvnw.cmd spring-boot:run`. The tests run with `.\mvnw.cmd test`. On Mac or Linux, use `cp` and `sh mvnw`.
 
-```powershell
-.\mvnw.cmd test
-.\mvnw.cmd spring-boot:run
-```
-
-### 2. Frontend (`/client`)
+**2. Frontend**, in a second terminal
 
 ```powershell
-cd client
+cd NotePersona/client
 npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. In local development, Vite automatically proxies `/api/*` requests to `http://localhost:8080`.
-
----
-
-## Hourly Sync on Render
-
-The backend looks for new solved problems every hour, but Render's free server sleeps when nobody uses it. The GitHub workflow `hourly-sync.yml` wakes it up and starts the sync at minute 17 of every hour.
-
-1. Create a long random secret, for example in PowerShell with `[guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")`.
-2. In Render, add the environment variable `SYNC_SECRET` with this value.
-3. In GitHub, open **Settings → Secrets and variables → Actions** and add two secrets: `BACKEND_URL` (for example `https://notepersona.onrender.com`) and `SYNC_SECRET` with the same value.
-4. Open **Actions → Hourly sync → Run workflow** to test it.
-
-If `SYNC_SECRET` is empty on the server, `/api/internal/sync` always answers 401.
-
-### Databases from the first platform version
-
-A database that was already used when the app only knew LeetCode, GeeksforGeeks, and CodeChef refuses the new platforms. Run `server-spring/src/main/resources/drop-platform-checks.sql` once on it. It only removes these three old rules, never deletes data, and is safe to run twice. New databases do not need it.
-
----
+Open http://localhost:5173. To put your own copy online, read [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Author
 
-**Purna Sai Koppadi**  
-GitHub: https://github.com/purnakoppadi
+**Purna Sai Koppadi** · [github.com/purnakoppadi](https://github.com/purnakoppadi)
