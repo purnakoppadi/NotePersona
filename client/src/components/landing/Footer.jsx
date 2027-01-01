@@ -1,4 +1,4 @@
-// The end of the landing page: the project name, the link to the code and the author.
+// The end of the landing page: the project name and the author.
 import Logo from '@/components/layout/Logo';
 
 export default function Footer() {
@@ -8,20 +8,7 @@ export default function Footer() {
         <span className="text-foreground">
           <Logo />
         </span>
-        <p>
-          Built by Purna Sai Koppadi
-          <span className="mx-2" aria-hidden="true">
-            ·
-          </span>
-          <a
-            href="https://github.com/purnakoppadi/NotePersona"
-            target="_blank"
-            rel="noreferrer"
-            className="font-semibold text-foreground underline underline-offset-4 hover:text-primary"
-          >
-            Code on GitHub
-          </a>
-        </p>
+        <p>Built by Purna Sai Koppadi</p>
       </div>
     </footer>
   );
